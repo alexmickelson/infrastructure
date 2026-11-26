@@ -5,6 +5,7 @@ import re
 import subprocess
 import shlex
 import time
+import tempfile
 import unittest
 
 import yaml
@@ -157,6 +158,16 @@ class ImageReportingTests(unittest.TestCase):
         self.assertEqual(1, len(rows))
         self.assertEqual("-1", rows[0]["value"][1])
         self.assertEqual("3", rows[0]["metric"]["latest_version"])
+
+    @unittest.skipUnless(os.environ.get("IMAGE_REPORT_TEST_ALPINE_ROOT"), "Alpine rootfs integration endpoint not configured")
+    def test_cronjob_startup_runs_in_alpine(self):
+        command = documents()[1]["spec"]["jobTemplate"]["spec"]["template"]["spec"]["containers"][0]["args"][0]
+        with tempfile.TemporaryDirectory() as directory:
+            pathlib.Path(directory, "outdated.sh").write_text('set -e\ndate --version >/dev/null\ndate -u -d "2026-11-24T19:50:11.49616Z" +%s\ndate -u -d "Fri, 26 Jun 2026 09:57:35 -0000" +%s\n')
+            invocation = ["nix", "shell", "nixpkgs#proot", "-c", "proot", "-0", "-r", os.environ["IMAGE_REPORT_TEST_ALPINE_ROOT"], "-b", "/etc/resolv.conf:/etc/resolv.conf", "-b", directory + ":/scripts", "-w", "/", "/bin/sh", "-c", "export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; " + command]
+            result = subprocess.run(invocation, capture_output=True, text=True, timeout=120)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(["1795549811", "1782467855"], result.stdout.splitlines())
 
     def test_registry_dates_use_coreutils_in_cronjob(self):
         command = documents()[1]["spec"]["jobTemplate"]["spec"]["template"]["spec"]["containers"][0]["args"][0]
