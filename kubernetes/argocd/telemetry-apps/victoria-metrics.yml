@@ -8,7 +8,7 @@ spec:
   sources:
     - repoURL: https://victoriametrics.github.io/helm-charts
       chart: victoria-metrics-operator
-      targetRevision: 0.68.2
+      targetRevision: 0.69.0
       helm:
         releaseName: vmoperator
         values: |
