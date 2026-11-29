@@ -8,7 +8,7 @@ spec:
   sources:
     - repoURL: https://charts.jetstack.io
       chart: version-checker
-      targetRevision: v0.11.0
+      targetRevision: v0.12.0
       helm:
         releaseName: version-checker
         values: |
