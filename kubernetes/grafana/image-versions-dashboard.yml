@@ -320,7 +320,7 @@ data:
           },
           "fieldConfig": {
             "defaults": {
-              "unit": "none",
+              "unit": "d",
               "decimals": 0,
               "color": {
                 "mode": "thresholds"

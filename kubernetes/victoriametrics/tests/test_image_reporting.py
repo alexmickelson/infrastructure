@@ -135,6 +135,13 @@ class ImageReportingTests(unittest.TestCase):
         self.assertIn("image_report_timestamp_seconds", exprs)
         self.assertIn("version_checker_image_failures_total", exprs)
 
+    def test_dashboard_time_intervals_declare_units(self):
+        path = ROOT / "kubernetes/grafana/image-versions-dashboard.yml"
+        panels = json.loads(yaml.safe_load(path.read_text())["data"]["image-versions.json"])["panels"]
+        for metric, unit in [("image_update_waiting_days", "d"), ("image_report_last_success_timestamp_seconds", "s")]:
+            panel = next(panel for panel in panels if metric in panel["targets"][0]["expr"])
+            self.assertEqual(unit, panel["fieldConfig"]["defaults"]["unit"], panel["title"])
+
     @unittest.skipUnless(os.environ.get("IMAGE_REPORT_TEST_VM"), "local VictoriaMetrics integration endpoint not configured")
     def test_dashboard_newer_failure_supersedes_old_zero(self):
         url = os.environ["IMAGE_REPORT_TEST_VM"]
