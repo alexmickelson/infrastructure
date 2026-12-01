@@ -24,6 +24,13 @@ spec:
               memory: 64Mi
             limits:
               memory: 256Mi
+          env:
+            - name: VERSION_CHECKER_GHCR_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: version-checker-ghcr
+                  key: VERSION_CHECKER_GHCR_TOKEN
+                  optional: true
     - repoURL: https://git.alexmickelson.guru/alex/infrastructure.git
       targetRevision: HEAD
       path: kubernetes/version-checker
