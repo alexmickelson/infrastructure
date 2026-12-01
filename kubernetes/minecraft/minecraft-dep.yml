@@ -26,7 +26,7 @@ spec:
       terminationGracePeriodSeconds: 60
       containers:
       - name: minecraft-create-evolution
-        image: itzg/minecraft-server:java21@sha256:8a8f0d467c211d6e0563b22545b32c55625c88b59bd0952b95ab95efca76595b
+        image: itzg/minecraft-server:java21@sha256:b1d34119a22fdc0b9add9f60d3e4cba3899dc4a7ca0112f46a8414c261272c4e
         stdin: true
         tty: true
         env:
