@@ -16,7 +16,6 @@
 @define-color warning_color #{{colors.secondary.default.hex_stripped}};
 @define-color success_color #{{colors.tertiary.default.hex_stripped}};
 
-window,
 .background {
   background-color: @window_bg_color;
   color: @window_fg_color;

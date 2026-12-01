@@ -103,6 +103,7 @@ in
     piSandboxed
     pi-coding-agent
     kdePackages.kcalc
+    keymapp
   ];
 
   programs.direnv = {
@@ -114,14 +115,16 @@ in
     settings = {
       window-inherit-working-directory = "false";
       # window-decoration = false;
+      window-decoration = "server";
       config-file = "~/.config/ghostty/colors";
-      font-size = 14;
+      # font-size = 14;
       window-height = 30;
       window-width = 100;
-      background-opacity = 0.99;
+      background-opacity = 0.9;
+      background-opacity-cells = true;
       background-blur = true;
-      window-padding-y = 10;
-      shell-integration = "detect";
+      window-padding-y = 2;
+      # shell-integration = "detect";
       keybind = [
         "ctrl+shift+equal=increase_font_size:1"
         "ctrl+numpad_add=increase_font_size:1"

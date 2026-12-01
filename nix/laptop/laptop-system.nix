@@ -6,7 +6,7 @@
 
 {
   imports = [
-    ./cosmic/default.nix
+    ./gnome/default.nix
     ./touchpad/keep-controller-powered.nix
   ];
 
@@ -104,6 +104,9 @@
     enable = true;
     powerOnBoot = true;
   };
+
+  # udev rules giving hidraw access to ZSA keyboards (Keymapp, wally, Oryx)
+  hardware.keyboard.zsa.enable = true;
   zramSwap.enable = true;
 
   users.groups.plugdev = { };

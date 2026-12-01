@@ -4,6 +4,7 @@
 
   xdg.configFile."libinput-gestures.conf".text = ''
     gesture swipe up 3 cosmic-workspaces
+    gesture swipe down 3 cosmic-workspaces
   '';
 
   systemd.user.services.libinput-gestures = {
