@@ -47,9 +47,16 @@ class ImageReportingTests(unittest.TestCase):
     def test_failed_timestamp_lookup_is_explicitly_unknown(self):
         result = self.report("quay.io/example/app\tv1.0.0\tv2.0.0", "tag_created() { return 1; }")
         self.assertEqual(0, result.returncode, result.stderr)
-        self.assertIn('image_version_lookup_success{image="quay.io/example/app",current_version="v1.0.0",latest_version="v2.0.0"} 0', result.stdout)
+        self.assertIn('image_version_lookup_success{image="quay.io/example/app",current_version="v1.0.0",latest_version="v2.0.0",reason="release-date-unavailable"} 0', result.stdout)
         self.assertIn('image_update_waiting_days{image="quay.io/example/app",current_version="v1.0.0",latest_version="v2.0.0"} -1', result.stdout)
+        self.assertIn("quay.io/example/app: release-date-unavailable", result.stderr)
         self.assertIn("image_report_last_success_timestamp_seconds ", result.stdout)
+
+    def test_version_checker_failure_names_reason_and_pod(self):
+        result = self.report("ghcr.io/example/app\t1.2\tunknown\timmich/immich-postgres-0")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn('image_version_lookup_success{image="ghcr.io/example/app",current_version="1.2",latest_version="unknown",reason="version-checker-failed"} 0', result.stdout)
+        self.assertIn("ghcr.io/example/app: version-checker-failed (pod immich/immich-postgres-0)", result.stderr)
 
     def test_equal_digests_are_current_without_registry_calls(self):
         result = self.report("example/app\tstable@sha256:abc\tv2@sha256:abc", "tag_created() { exit 99; }; digest_created() { exit 99; }")
@@ -77,6 +84,7 @@ class ImageReportingTests(unittest.TestCase):
 
     def test_implausible_latest_version_is_unknown(self):
         result = self.report("quay.io/jetstack/cert-manager-controller\tv1.16.2\t608111629")
+        self.assertIn('image_version_lookup_success{image="quay.io/jetstack/cert-manager-controller",current_version="v1.16.2",latest_version="608111629",reason="implausible-upstream-version"} 0', result.stdout)
         self.assertIn('latest_version="608111629"} -1', result.stdout)
 
     def test_subday_release_gap_does_not_erase_update_wait(self):

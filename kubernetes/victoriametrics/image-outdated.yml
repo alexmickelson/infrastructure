@@ -16,15 +16,16 @@ data:
       curl -fsS -m 20 -G "$VM/api/v1/query" \
         --data-urlencode 'query=max by (image, current_version, latest_version) (version_checker_is_latest_version * 0 + on(image, exported_namespace, exported_pod, exported_container, container_type) group_left version_checker_last_checked)' >"$WORK/versions.json" || return 1
       curl -fsS -m 20 -G "$VM/api/v1/query" \
-        --data-urlencode 'query=max by(image) (tlast_change_over_time(version_checker_image_failures_total[2h])) and on(image) (sum by(image) (increase(version_checker_image_failures_total[2h])) > 0)' >"$WORK/failures.json" || return 1
+        --data-urlencode 'query=max by(image, exported_namespace, exported_pod) (tlast_change_over_time(version_checker_image_failures_total[2h])) and on(image) (sum by(image) (increase(version_checker_image_failures_total[2h])) > 0)' >"$WORK/failures.json" || return 1
       jq -ers '
         if all(.[]; .status == "success" and (.data.result | type == "array")) then
-          (.[0].data.result | map([.metric.image, .metric.current_version, .metric.latest_version, (.value[1] | tonumber), 1])) as $versions |
+          (.[0].data.result | map([.metric.image, .metric.current_version, .metric.latest_version, (.value[1] | tonumber), 1, ""])) as $versions |
           (.[1].data.result | map(. as $failure | .metric.image | . as $ref |
             split("@")[0] as $tagged |
             ($tagged | sub(":[^/:]+$"; "")) as $image |
-            [$image, (if $tagged != $image then $ref[($image | length) + 1:] else ($ref | split("@")[1] // "unknown") end), "unknown", ($failure.value[1] | tonumber), 0])) as $failures |
-          ($versions + $failures | group_by(.[0:2]) | .[] | max_by(.[3], .[4]) | .[0:3] | @tsv)
+            [$image, (if $tagged != $image then $ref[($image | length) + 1:] else ($ref | split("@")[1] // "unknown") end), "unknown", ($failure.value[1] | tonumber), 0,
+             (if ($failure.metric.exported_pod // "") == "" then "" else ($failure.metric.exported_namespace // "") + "/" + $failure.metric.exported_pod end)])) as $failures |
+          ($versions + $failures | group_by(.[0:2]) | .[] | max_by(.[3], .[4]) | .[0:3] + [.[5]] | @tsv)
         else error("version-checker query failed") end
       ' "$WORK/versions.json" "$WORK/failures.json"
     }
@@ -185,12 +186,12 @@ data:
         return 0
       fi
       if [ -n "$cur_digest" ] && [ -n "$latest_digest" ]; then
-        cur_ts=$(digest_created "$image" "$cur_digest") || return 1
-        latest_ts=$(digest_created "$image" "$latest_digest") || return 1
+        cur_ts=$(digest_created "$image" "$cur_digest") || { reason=release-date-unavailable; return 1; }
+        latest_ts=$(digest_created "$image" "$latest_digest") || { reason=release-date-unavailable; return 1; }
       else
-        plausible "$cur" && plausible "$latest" || return 1
-        cur_ts=$(tag_created "$image" "$cur") || return 1
-        latest_ts=$(tag_created "$image" "$latest") || return 1
+        plausible "$cur" && plausible "$latest" || { reason=implausible-upstream-version; return 1; }
+        cur_ts=$(tag_created "$image" "$cur") || { reason=release-date-unavailable; return 1; }
+        latest_ts=$(tag_created "$image" "$latest") || { reason=release-date-unavailable; return 1; }
       fi
       days=$(( (latest_ts - cur_ts) / 86400 ))
       [ "$days" -lt 0 ] && days=0
@@ -203,7 +204,7 @@ data:
     series >"$WORK/series" || exit 1
     [ -s "$WORK/series" ] || exit 1
     now=$(date -u +%s)
-    while IFS=$'\t' read -r image cur latest; do
+    while IFS=$'\t' read -r image cur latest pod; do
       [ -n "$image" ] || continue
       cur_digest=""
       latest_digest=""
@@ -218,14 +219,23 @@ data:
       cur_name=${cur:-${cur_digest:0:19}}
       latest_name=${latest:-${latest_digest:0:19}}
       success=1
-      if ! measure; then
+      reason=""
+      if [ "$latest_name" = unknown ]; then
+        success=0
+        reason=version-checker-failed
+        days=-1
+        waiting=-1
+      elif ! measure; then
         success=0
         days=-1
         waiting=-1
       fi
+      [ "$success" = 1 ] || printf '%s: %s%s\n' "$image" "$reason" "${pod:+ (pod $pod)}" >&2
+      reason_label=""
+      [ -n "$reason" ] && reason_label=",reason=\"$reason\""
       {
-        printf 'image_version_lookup_success{image="%s",current_version="%s",latest_version="%s"} %s\n' \
-          "$image" "$cur_name" "$latest_name" "$success"
+        printf 'image_version_lookup_success{image="%s",current_version="%s",latest_version="%s"%s} %s\n' \
+          "$image" "$cur_name" "$latest_name" "$reason_label" "$success"
         printf 'image_report_timestamp_seconds{image="%s",current_version="%s",latest_version="%s"} %s\n' \
           "$image" "$cur_name" "$latest_name" "$now"
         printf 'image_outdated_days{image="%s",current_version="%s",latest_version="%s"} %s\n' \
