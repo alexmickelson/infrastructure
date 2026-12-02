@@ -145,8 +145,8 @@
         ]
       },
       "locked": {
-        "lastModified": 1796094455,
-        "narHash": "sha256-ZDrTK0rdvv/IvsThjbZhCwA8dkF56u2K+Til3MFplRs=",
+        "lastModified": 1796096651,
+        "narHash": "sha256-Bnfj811NvwRtB9UhVnx1Vz0CF15oTVsPx+FwC/tXY/Y=",
         "path": "/home/alex/projects/neovim",
         "type": "path"
       },

@@ -6,9 +6,9 @@
 }:
 
 {
-  imports = [
-    ./desktop/plasma.nix
-  ];
+  # imports = [
+  #   ./desktop/plasma.nix
+  # ];
 
   boot.loader.grub.enable = true;
   boot.loader.grub.device = "/dev/vda";
@@ -34,15 +34,15 @@
     LC_TIME = "en_US.UTF-8";
   };
 
-  services.pulseaudio.enable = false;
+  # services.pulseaudio.enable = false;
 
   security.rtkit.enable = true;
-  services.pipewire = {
-    enable = true;
-    alsa.enable = true;
-    alsa.support32Bit = true;
-    pulse.enable = true;
-  };
+  # services.pipewire = {
+  #   enable = true;
+  #   alsa.enable = true;
+  #   alsa.support32Bit = true;
+  #   pulse.enable = true;
+  # };
 
   users.users.alex = {
     isNormalUser = true;
@@ -111,13 +111,13 @@
   systemd.targets.hybrid-sleep.enable = false;
   services.flatpak.enable = true;
   programs.steam.enable = true;
-  services.sunshine = {
-    enable = true;
-    autoStart = true;
-    capSysAdmin = true;
-    openFirewall = true;
-    package = pkgs.sunshine.override { cudaSupport = true; };
-  };
+  # services.sunshine = {
+  #   enable = true;
+  #   autoStart = true;
+  #   capSysAdmin = true;
+  #   openFirewall = true;
+  #   package = pkgs.sunshine.override { cudaSupport = true; };
+  # };
 
   hardware.graphics = {
     enable32Bit = true;
