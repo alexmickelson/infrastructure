@@ -103,7 +103,7 @@ spec:
       - name: auth
         secret:
           secretName: mosquitto-auth
-          defaultMode: 0400
+          defaultMode: 0444
           items:
           - key: passwd
             path: passwd
