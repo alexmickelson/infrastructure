@@ -127,6 +127,8 @@ metadata:
     tailscale.com/expose: "true"
     tailscale.com/hostname: mosquitto
 spec:
+  externalIPs:
+    - 192.168.1.200
   selector:
     app: mosquitto
   ports:
@@ -149,4 +151,4 @@ spec:
     - dnsName: mqtt.alexmickelson.guru
       recordType: A
       targets:
-        - 100.100.74.50
+        - 192.168.1.200
