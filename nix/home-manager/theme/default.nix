@@ -53,6 +53,12 @@ let
     ];
     text = withWallpaperDir (builtins.readFile ./wallpaper-choose.sh);
   };
+
+  wallpaperSync = mkApp "wallpaper-sync" ./wallpaper-sync.sh [
+    pkgs.coreutils
+    pkgs.glib
+    wallpaperTheme
+  ];
 in
 {
   imports = [
@@ -80,6 +86,7 @@ in
       wallpaperApply
       wallpaperTheme
       wallpaperChoose
+      wallpaperSync
     ];
 
     xdg.configFile = {
@@ -96,6 +103,26 @@ in
       Service = {
         Type = "oneshot";
         ExecStart = "${wallpaperTheme}/bin/wallpaper-theme";
+      };
+      Install.WantedBy = [ "graphical-session.target" ];
+    };
+
+    systemd.user.services.wallpaper-theme-sync = {
+      Unit = {
+        Description = "Follow the desktop wallpaper";
+        After = [ "graphical-session.target" ];
+      };
+      Service = {
+        Type = "oneshot";
+        ExecStart = "${wallpaperSync}/bin/wallpaper-sync";
+      };
+    };
+
+    systemd.user.paths.wallpaper-theme = {
+      Unit.Description = "Watch the GNOME wallpaper for changes";
+      Path = {
+        PathChanged = [ "%h/.config/background" ];
+        Unit = "wallpaper-theme-sync.service";
       };
       Install.WantedBy = [ "graphical-session.target" ];
     };

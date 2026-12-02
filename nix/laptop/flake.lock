@@ -195,11 +195,11 @@
       },
       "locked": {
         "dir": "nix/flakes/pi-agent",
-        "lastModified": 1796093145,
-        "narHash": "sha256-6sM+o/0DKW3oT8+J01GtbS2sYy5L2vrH8xWQIjIygQ0=",
+        "lastModified": 1796179421,
+        "narHash": "sha256-0e8Nr5biMzUh6SMKaK46rymX0nT6B32yTJ++IaEgTo8=",
         "owner": "alexmickelson",
         "repo": "infrastructure",
-        "rev": "f10db4c719d6972e96de6d2a4139e9f112ae8caa",
+        "rev": "c06bfb8160af3d03b169ea914dace78bbc8b5e9f",
         "type": "github"
       },
       "original": {
