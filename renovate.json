@@ -1,6 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "minimumReleaseAge": "2 days",
+  "minimumReleaseAgeBehaviour": "timestamp-optional",
   "branchPrefix": "renovate-",
   "automerge": true,
   "platformAutomerge": false,
@@ -46,8 +47,7 @@
       "minimumReleaseAge": null
     },
     {
-      "description": "Require manual review for PostgreSQL major upgrades",
-      "matchPackageNames": ["postgres"],
+      "description": "Require manual review for major updates",
       "matchUpdateTypes": ["major"],
       "automerge": false
     }
