@@ -142,6 +142,6 @@ metadata:
 spec:
   endpoints:
     - dnsName: mqtt.alexmickelson.guru
-      recordType: CNAME
+      recordType: A
       targets:
-        - mosquitto.beefalo-newton.ts.net
+        - 100.100.74.50
