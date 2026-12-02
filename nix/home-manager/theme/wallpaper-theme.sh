@@ -17,6 +17,7 @@ if [[ $# -gt 0 ]]; then
   image="$(realpath "$candidate")"
   mkdir -p "$state_dir"
   printf '%s\n' "$image" > "$state_file"
+  sha256sum "$image" | cut -d' ' -f1 > "$state_dir/digest"
 elif [[ -f $state_file ]]; then
   image="$(< "$state_file")"
   if [[ ! -f $image ]]; then

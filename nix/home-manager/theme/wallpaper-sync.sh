@@ -1,30 +1,43 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-state_file="${XDG_CACHE_HOME:-$HOME/.cache}/wallpaper-theme/image"
+state_dir="${XDG_CACHE_HOME:-$HOME/.cache}/wallpaper-theme"
+state_file="$state_dir/image"
+digest_file="$state_dir/digest"
 
-uri="$(gsettings get org.gnome.desktop.background picture-uri-dark 2>/dev/null \
-  || gsettings get org.gnome.desktop.background picture-uri 2>/dev/null \
-  || true)"
-uri="${uri#\'}"
-uri="${uri%\'}"
-path="${uri#file://}"
-path="${path//%20/ }"
+desktop_wallpaper() {
+  local key uri
+  for key in picture-uri-dark picture-uri; do
+    uri="$(gsettings get org.gnome.desktop.background "$key" 2>/dev/null || true)"
+    uri="${uri#\'}"
+    uri="${uri%\'}"
+    uri="${uri#file://}"
+    uri="${uri//%20/ }"
+    if [[ -n $uri && -f $uri ]]; then
+      realpath "$uri"
+      return 0
+    fi
+  done
+  return 1
+}
 
-if [[ -z $path || ! -f $path ]]; then
-  exit 0
-fi
+sleep 1
 
-path="$(realpath "$path")"
+target="$(desktop_wallpaper)" || exit 0
+digest="$(sha256sum "$target" | cut -d' ' -f1)"
 
-if [[ -f $state_file ]]; then
-  recorded="$(< "$state_file")"
-  if [[ $recorded == "$path" ]]; then
+if [[ -f $state_file && -f $digest_file ]]; then
+  if [[ "$(< "$state_file")" == "$target" && "$(< "$digest_file")" == "$digest" ]]; then
     exit 0
   fi
-  if [[ -f $recorded ]] && cmp -s "$recorded" "$path"; then
-    exit 0
-  fi
 fi
 
-wallpaper-theme "$path"
+mkdir -p "$state_dir"
+printf '%s\n' "$target" > "$state_file"
+printf '%s\n' "$digest" > "$digest_file"
+
+regenerate-app-themes
+
+if command -v gnome-accent >/dev/null; then
+  gnome-accent
+fi

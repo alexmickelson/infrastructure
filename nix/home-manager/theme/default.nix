@@ -54,11 +54,14 @@ let
     text = withWallpaperDir (builtins.readFile ./wallpaper-choose.sh);
   };
 
-  wallpaperSync = mkApp "wallpaper-sync" ./wallpaper-sync.sh [
-    pkgs.coreutils
-    pkgs.glib
-    wallpaperTheme
-  ];
+  wallpaperSync = mkApp "wallpaper-sync" ./wallpaper-sync.sh (
+    [
+      pkgs.coreutils
+      pkgs.glib
+      regenerateAppThemes
+    ]
+    ++ lib.optional (cfg.gnome.accentPackage != null) cfg.gnome.accentPackage
+  );
 in
 {
   imports = [
@@ -100,10 +103,14 @@ in
         PartOf = [ "graphical-session.target" ];
         After = [ "graphical-session.target" ];
       };
-      Service = {
-        Type = "oneshot";
-        ExecStart = "${wallpaperTheme}/bin/wallpaper-theme";
-      };
+      Service =
+        {
+          Type = "oneshot";
+          ExecStart = "${wallpaperTheme}/bin/wallpaper-theme";
+        }
+        // lib.optionalAttrs cfg.gnome.enable {
+          ExecStartPre = "${wallpaperSync}/bin/wallpaper-sync";
+        };
       Install.WantedBy = [ "graphical-session.target" ];
     };
 
@@ -118,10 +125,11 @@ in
       };
     };
 
-    systemd.user.paths.wallpaper-theme = {
+    systemd.user.paths.wallpaper-theme = lib.mkIf cfg.gnome.enable {
       Unit.Description = "Watch the GNOME wallpaper for changes";
       Path = {
         PathChanged = [ "%h/.config/background" ];
+        PathModified = [ "%h/.config/dconf/user" ];
         Unit = "wallpaper-theme-sync.service";
       };
       Install.WantedBy = [ "graphical-session.target" ];
