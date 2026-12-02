@@ -104,6 +104,9 @@ spec:
         secret:
           secretName: mosquitto-auth
           defaultMode: 0400
+          items:
+          - key: passwd
+            path: passwd
       - name: tls
         secret:
           secretName: mosquitto-tls
@@ -130,3 +133,15 @@ spec:
     protocol: TCP
     port: 8883
     targetPort: 8883
+---
+apiVersion: externaldns.k8s.io/v1alpha1
+kind: DNSEndpoint
+metadata:
+  name: mosquitto
+  namespace: external-dns
+spec:
+  endpoints:
+    - dnsName: mqtt.alexmickelson.guru
+      recordType: CNAME
+      targets:
+        - mosquitto.beefalo-newton.ts.net
