@@ -27,7 +27,7 @@ spec:
               mountPath: /data
       containers:
         - name: tsidp
-          image: ghcr.io/tailscale/tsidp:v0.0.18@sha256:3b39de93c1dd1a6bd6923b8871957ab938d049128035634b2b7204a900fb4661
+          image: ghcr.io/tailscale/tsidp:v0.0.21@sha256:cf03611ba9e642a0e6cd7cd92954ecd314731a06756a763be5f0148a92d9f306
           env:
             - name: TAILSCALE_USE_WIP_CODE
               value: "1"
