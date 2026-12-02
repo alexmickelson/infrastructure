@@ -34,7 +34,7 @@ data:
 
     user jetkvm
     topic readwrite jetkvm/#
-    topic write homeassistant/+/jetkvm_+/#
+    topic write homeassistant/+/jetkvm_80f1b2dc4856/#
 ---
 apiVersion: cert-manager.io/v1
 kind: Certificate
