@@ -1,0 +1,18 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: mosquitto-auth
+  namespace: homeassistant
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: vault-backend
+    kind: ClusterSecretStore
+  target:
+    name: mosquitto-auth
+    creationPolicy: Owner
+  data:
+    - secretKey: passwd
+      remoteRef:
+        key: mosquitto
+        property: passwd

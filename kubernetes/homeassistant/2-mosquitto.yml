@@ -1,0 +1,132 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mosquitto-conf
+  namespace: homeassistant
+data:
+  mosquitto.conf: |
+    per_listener_settings true
+
+    listener 1883 0.0.0.0
+    allow_anonymous false
+    password_file /mosquitto/auth/passwd
+    acl_file /mosquitto/acl/acl
+
+    listener 8883 0.0.0.0
+    allow_anonymous false
+    password_file /mosquitto/auth/passwd
+    acl_file /mosquitto/acl/acl
+    certfile /mosquitto/certs/tls.crt
+    keyfile /mosquitto/certs/tls.key
+
+    persistence false
+    log_dest stdout
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mosquitto-acl
+  namespace: homeassistant
+data:
+  acl: |
+    user homeassistant
+    topic readwrite #
+
+    user jetkvm
+    topic readwrite jetkvm/#
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: mosquitto-tls
+  namespace: homeassistant
+spec:
+  secretName: mosquitto-tls
+  issuerRef:
+    kind: ClusterIssuer
+    name: cloudflare-issuer
+  dnsNames:
+    - mqtt.alexmickelson.guru
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mosquitto
+  namespace: homeassistant
+spec:
+  revisionHistoryLimit: 3
+  strategy:
+    type: Recreate
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mosquitto
+  template:
+    metadata:
+      labels:
+        app: mosquitto
+    spec:
+      containers:
+      - name: mosquitto
+        image: eclipse-mosquitto:2@sha256:339bc867f81aff6a22c106563858b2b52612b38e4aa783d8a8e018202168d984
+        imagePullPolicy: Always
+        env:
+        - name: TZ
+          value: "America/Denver"
+        ports:
+        - name: mqtt
+          containerPort: 1883
+          protocol: TCP
+        - name: mqtt-tls
+          containerPort: 8883
+          protocol: TCP
+        volumeMounts:
+        - name: conf
+          mountPath: /mosquitto/config
+        - name: acl
+          mountPath: /mosquitto/acl
+        - name: auth
+          mountPath: /mosquitto/auth
+          readOnly: true
+        - name: tls
+          mountPath: /mosquitto/certs
+          readOnly: true
+        - name: data
+          mountPath: /mosquitto/data
+      volumes:
+      - name: conf
+        configMap:
+          name: mosquitto-conf
+      - name: acl
+        configMap:
+          name: mosquitto-acl
+      - name: auth
+        secret:
+          secretName: mosquitto-auth
+          defaultMode: 0400
+      - name: tls
+        secret:
+          secretName: mosquitto-tls
+      - name: data
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mosquitto
+  namespace: homeassistant
+  annotations:
+    tailscale.com/expose: "true"
+    tailscale.com/hostname: mosquitto
+spec:
+  selector:
+    app: mosquitto
+  ports:
+  - name: mqtt
+    protocol: TCP
+    port: 1883
+    targetPort: 1883
+  - name: mqtt-tls
+    protocol: TCP
+    port: 8883
+    targetPort: 8883
