@@ -9,7 +9,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/kubernetes-sigs/gateway-api
-    targetRevision: v1.6.1
+    targetRevision: v1.7.0
     path: config/crd
   destination:
     server: https://kubernetes.default.svc
