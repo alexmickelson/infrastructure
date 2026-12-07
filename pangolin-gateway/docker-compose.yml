@@ -39,7 +39,7 @@ services:
       - "21820:21820/udp"
 
   traefik:
-    image: docker.io/library/traefik:v3.8.0
+    image: docker.io/library/traefik:v3.8.1
     container_name: pangolin-traefik
     restart: unless-stopped
     logging:
