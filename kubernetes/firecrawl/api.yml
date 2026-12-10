@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: firecrawl-api
-          image: ghcr.io/firecrawl/firecrawl:2.11.934@sha256:9eb42bcf169c90158c5fc471baaaf33ce652b134a250cb0f5dc6674a3a46ebbd
+          image: ghcr.io/firecrawl/firecrawl:2.11.938@sha256:bc6a5a0a07a8dc829be46315a0ba3ac4abf3ada58bb7b53f3749ed10c6cb0ad6
           command: ["node", "dist/src/index.js"]
           ports:
             - containerPort: 3002
