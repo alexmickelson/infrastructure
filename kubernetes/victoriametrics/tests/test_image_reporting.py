@@ -2,17 +2,18 @@ import json
 import os
 import pathlib
 import re
-import subprocess
 import shlex
-import time
+import subprocess
 import tempfile
+import time
 import unittest
 
 import yaml
 
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
-MANIFEST = ROOT / "kubernetes/victoriametrics/image-outdated.yml"
+MANIFEST = ROOT / "kubernetes/victoriametrics/image-ages.yml"
+DASHBOARD = ROOT / "kubernetes/grafana/image-ages-dashboard.yml"
 
 
 def documents():
@@ -20,10 +21,109 @@ def documents():
 
 
 def script():
-    return documents()[0]["data"]["outdated.sh"]
+    return documents()[1]["data"]["ages.sh"]
 
 
-class ImageReportingTests(unittest.TestCase):
+def dashboard():
+    return json.loads(yaml.safe_load(DASHBOARD.read_text())["data"]["image-ages.json"])
+
+
+def panel(identifier):
+    return next(item for item in dashboard()["panels"] if item["id"] == identifier)
+
+
+def expressions():
+    return " ".join(target["expr"] for item in dashboard()["panels"] for target in item.get("targets", []))
+
+
+def collector(env, curl):
+    """Run the collector with a stubbed curl, returning the finished process."""
+    prelude = "curl() {\n%s\n}\nexport -f curl\n" % curl
+    environment = {"PATH": os.environ["PATH"], "PROM_URL": "http://prometheus.test", "LEDGER": env["LEDGER"], "PUSH": "0"}
+    environment.update(env)
+    return subprocess.run(["bash", "-c", prelude + script()], capture_output=True, text=True, env=environment, timeout=60)
+
+
+IMAGE_QUERY = '{"status":"success","data":{"result":[{"metric":{"image":"docker.io/example/app:1.0","image_id":"docker.io/example/app@sha256:%s"}}]}}' % ("a" * 64)
+MANIFEST_JSON = '{"config":{"digest":"sha256:cfg"}}'
+BLOB_JSON = '{"created":"2026-01-02T03:04:05Z"}'
+
+STUB_TEMPLATE = """
+  case "$*" in
+    */api/v1/query*) printf '%s' @QUERY@ ;;
+    *auth.docker.io*|*/token*) printf '%s' '{"token":"test"}' ;;
+    */manifests/*) printf '%s' @MANIFEST@ ;;
+    */blobs/*) printf '%s' @BLOB@ ;;
+    *) printf '%s' '{}' ;;
+  esac
+"""
+
+STUB_OK = STUB_TEMPLATE.replace("@QUERY@", shlex.quote(IMAGE_QUERY)).replace("@MANIFEST@", shlex.quote(MANIFEST_JSON)).replace("@BLOB@", shlex.quote(BLOB_JSON))
+STUB_NO_REGISTRY = STUB_TEMPLATE.replace("@QUERY@", shlex.quote(IMAGE_QUERY)).replace("@MANIFEST@", "'{\"errors\":[{\"code\":\"UNAUTHORIZED\"}]}'").replace("@BLOB@", "''")
+
+HEADER = "image,digest,tag,created,first_seen,last_seen\n"
+CACHED_ROW = "docker.io/example/app,sha256:%s,1.0,2026-01-02T03:04:05Z,2026-12-01T00:00:00Z,2026-12-01T00:00:00Z\n" % ("a" * 64)
+
+
+class CollectorTests(unittest.TestCase):
+    def setUp(self):
+        self.ledger = pathlib.Path(os.environ.get("IMAGE_AGES_TEST_LEDGER", "/tmp")) / ("images-%s.csv" % id(self))
+        self.addCleanup(self.ledger.unlink, missing_ok=True)
+
+    def test_first_run_dates_the_image_and_writes_the_ledger(self):
+        result = collector({"LEDGER": str(self.ledger)}, STUB_OK)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn('image_lookup_success{image="docker.io/example/app",tag="1.0",digest="sha256:%s"} 1' % ("a" * 64), result.stdout)
+        self.assertIn('image_created_timestamp_seconds{image="docker.io/example/app",tag="1.0",digest="sha256:%s"} 1767323045' % ("a" * 64), result.stdout)
+        self.assertIn("image_report_last_success_timestamp_seconds ", result.stdout)
+        rows = self.ledger.read_text().splitlines()
+        self.assertEqual("image,digest,tag,created,first_seen,last_seen", rows[0])
+        self.assertEqual("docker.io/example/app,sha256:%s,1.0,2026-01-02T03:04:05Z" % ("a" * 64), ",".join(rows[1].split(",")[:4]))
+
+    def test_recorded_digest_is_not_looked_up_again(self):
+        self.ledger.write_text(HEADER + CACHED_ROW)
+        result = collector({"LEDGER": str(self.ledger)}, STUB_NO_REGISTRY)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn('image_lookup_success{image="docker.io/example/app",tag="1.0",digest="sha256:%s"} 1' % ("a" * 64), result.stdout)
+        self.assertIn("} 1767323045", result.stdout)
+        self.assertNotIn("registry-unauthorized", result.stderr)
+        self.assertEqual(2, len(self.ledger.read_text().splitlines()))
+        self.assertEqual(CACHED_ROW.split(",")[4], self.ledger.read_text().splitlines()[1].split(",")[4])
+
+    def test_registry_failure_is_reported_with_its_reason_and_not_cached(self):
+        result = collector({"LEDGER": str(self.ledger)}, STUB_NO_REGISTRY)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn('image_lookup_success{image="docker.io/example/app",tag="1.0",digest="sha256:%s"} 0' % ("a" * 64), result.stdout)
+        self.assertIn('image_created_timestamp_seconds{image="docker.io/example/app",tag="1.0",digest="sha256:%s"} 0' % ("a" * 64), result.stdout)
+        self.assertIn('image_lookup_failure{image="docker.io/example/app",tag="1.0",digest="sha256:%s",reason="registry-unauthorized"} 1' % ("a" * 64), result.stdout)
+        self.assertIn("docker.io/example/app: registry-unauthorized", result.stderr)
+        self.assertEqual(HEADER, self.ledger.read_text())
+
+    def test_ledger_keeps_images_that_stopped_running(self):
+        self.ledger.write_text(HEADER + CACHED_ROW + "docker.io/example/gone,sha256:%s,2.0,2025-05-05T00:00:00Z,2026-12-01T00:00:00Z,2026-12-01T00:00:00Z\n" % ("b" * 64))
+        result = collector({"LEDGER": str(self.ledger)}, STUB_OK)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertNotIn("image_lookup_success{image=\"docker.io/example/gone", result.stdout)
+        self.assertIn("docker.io/example/gone", self.ledger.read_text())
+
+    def test_empty_image_list_fails_without_a_success_heartbeat(self):
+        empty = '{"status":"success","data":{"result":[]}}'
+        stub = STUB_TEMPLATE.replace("@QUERY@", shlex.quote(empty)).replace("@MANIFEST@", "''").replace("@BLOB@", "''")
+        result = collector({"LEDGER": str(self.ledger)}, stub)
+        self.assertNotEqual(0, result.returncode)
+        self.assertNotIn("image_report_last_success_timestamp_seconds", result.stdout)
+
+    def test_missing_ledger_directory_fails_loudly(self):
+        result = collector({"LEDGER": "/nonexistent-dir/images.csv"}, STUB_OK)
+        self.assertNotEqual(0, result.returncode)
+        self.assertNotIn("image_report_last_success_timestamp_seconds", result.stdout)
+
+    def test_collector_carries_no_version_comparison(self):
+        for token in ["version_checker", "latest_version", "image_outdated_days", "image_update_waiting_days", "plausible"]:
+            self.assertNotIn(token, script())
+
+
+class DashboardTests(unittest.TestCase):
     def test_chart_manager_matches_every_chart_application(self):
         config = json.loads((ROOT / "renovate.json").read_text())
         patterns = [re.compile(pattern[1:-1]) for pattern in config["argocd"]["managerFilePatterns"]]
@@ -32,164 +132,182 @@ class ImageReportingTests(unittest.TestCase):
             for item in yaml.safe_load_all(path.read_text()):
                 if not isinstance(item, dict) or item.get("kind") != "Application":
                     continue
-                spec = item["spec"]
-                sources = spec.get("sources", [spec.get("source", {})])
+                sources = item["spec"].get("sources", [item["spec"].get("source", {})])
                 if any(source.get("chart") for source in sources):
                     charts.append(path.relative_to(ROOT).as_posix())
         self.assertGreater(len(charts), 10)
         self.assertEqual([], [path for path in charts if not any(pattern.search(path) for pattern in patterns)])
 
-    def report(self, rows, overrides=""):
-        prelude, loop = script().split(': >"$WORK/out"', 1)
-        payload = prelude + "\nseries() { printf '%s\\n' " + shlex.quote(rows) + "; }\n" + overrides + '\n: >"$WORK/out"' + loop
-        return subprocess.run(["bash"], input=payload, capture_output=True, text=True)
+    def test_dashboard_reports_image_age_in_days(self):
+        card = panel(1)
+        self.assertEqual("d", card["fieldConfig"]["defaults"]["unit"])
+        self.assertEqual({"index": 0, "text": "n/a", "color": "orange"}, card["fieldConfig"]["defaults"]["mappings"][0]["options"]["-1"])
+        steps = card["fieldConfig"]["defaults"]["thresholds"]["steps"]
+        self.assertEqual({"color": "#7f1d1d", "value": 30, "gt": True}, steps[-1])
+        self.assertEqual("image", card["repeat"])
+        self.assertIn("image_created_timestamp_seconds", card["targets"][0]["expr"])
 
-    def test_failed_timestamp_lookup_is_explicitly_unknown(self):
-        result = self.report("quay.io/example/app\tv1.0.0\tv2.0.0", "tag_created() { return 1; }")
-        self.assertEqual(0, result.returncode, result.stderr)
-        self.assertIn('image_version_lookup_success{image="quay.io/example/app",current_version="v1.0.0",latest_version="v2.0.0",reason="release-date-unavailable"} 0', result.stdout)
-        self.assertIn('image_update_waiting_days{image="quay.io/example/app",current_version="v1.0.0",latest_version="v2.0.0"} -1', result.stdout)
-        self.assertIn("quay.io/example/app: release-date-unavailable", result.stderr)
-        self.assertIn("image_report_last_success_timestamp_seconds ", result.stdout)
+    def test_dashboard_keeps_every_image_on_the_board(self):
+        expression = panel(1)["targets"][0]["expr"]
+        self.assertIn("* last_over_time(image_lookup_success", expression)
+        self.assertIn("(1 - last_over_time(image_lookup_success", expression)
+        self.assertIn("-1", expression)
 
-    def test_version_checker_failure_names_reason_and_pod(self):
-        result = self.report("ghcr.io/example/app\t1.2\tunknown\timmich/immich-postgres-0")
-        self.assertEqual(0, result.returncode, result.stderr)
-        self.assertIn('image_version_lookup_success{image="ghcr.io/example/app",current_version="1.2",latest_version="unknown",reason="version-checker-failed"} 0', result.stdout)
-        self.assertIn("ghcr.io/example/app: version-checker-failed (pod immich/immich-postgres-0)", result.stderr)
+    def test_dashboard_names_the_images_it_cannot_date(self):
+        self.assertIn("image_lookup_failure", panel(5)["targets"][0]["expr"])
+        self.assertIn("image_lookup_success", panel(3)["targets"][0]["expr"])
+        self.assertEqual("none", panel(3)["fieldConfig"]["defaults"]["unit"])
+        self.assertIn("image_report_last_success_timestamp_seconds", panel(2)["targets"][0]["expr"])
+        self.assertEqual("s", panel(2)["fieldConfig"]["defaults"]["unit"])
 
-    def test_equal_digests_are_current_without_registry_calls(self):
-        result = self.report("example/app\tstable@sha256:abc\tv2@sha256:abc", "tag_created() { exit 99; }; digest_created() { exit 99; }")
-        self.assertEqual(0, result.returncode, result.stderr)
-        self.assertIn('image_outdated_days{image="example/app",current_version="stable",latest_version="v2"} 0', result.stdout)
+    def test_dashboard_reads_only_the_age_pipeline(self):
+        for token in ["version_checker", "latest_version", "image_outdated_days", "image_update_waiting_days"]:
+            self.assertNotIn(token, expressions())
+        self.assertIn("image_created_timestamp_seconds", dashboard()["templating"]["list"][0]["query"]["query"])
 
-    def test_same_tag_with_different_digests_is_not_current(self):
-        result = self.report("example/app\t1.0@sha256:old\t1.0@sha256:new", 'digest_created() { case "$2" in sha256:old) echo 1700000000 ;; *) echo 1700864000 ;; esac; }')
-        self.assertIn('image_outdated_days{image="example/app",current_version="1.0",latest_version="1.0"} 10', result.stdout)
+    def test_every_panel_declares_the_victoriametrics_datasource(self):
+        for item in dashboard()["panels"]:
+            self.assertEqual("victoriametrics", item["datasource"]["uid"], item["title"])
+            for target in item.get("targets", []):
+                self.assertEqual("victoriametrics", target["datasource"]["uid"], item["title"])
 
-    def test_pinned_versions_are_dated_by_digest_not_mutable_tag(self):
-        overrides = 'tag_created() { echo 1700864000; }; digest_created() { case "$2" in sha256:old) echo 1700000000 ;; *) echo 1700864000 ;; esac; }'
-        result = self.report("example/app\t1@sha256:old\t2@sha256:new", overrides)
-        self.assertIn('image_outdated_days{image="example/app",current_version="1",latest_version="2"} 10', result.stdout)
 
-    def test_empty_source_fails_without_success_heartbeat(self):
-        result = self.report("")
-        self.assertNotEqual(0, result.returncode)
-        self.assertNotIn("image_report_last_success_timestamp_seconds", result.stdout)
+class PipelineTests(unittest.TestCase):
+    def cronjob(self):
+        return documents()[2]["spec"]["jobTemplate"]["spec"]["template"]["spec"]["containers"][0]
 
-    def test_source_failure_fails_without_success_heartbeat(self):
-        result = self.report("ignored", "series() { return 1; }")
-        self.assertNotEqual(0, result.returncode)
-        self.assertNotIn("image_report_last_success_timestamp_seconds", result.stdout)
+    def test_cronjob_mounts_the_ledger_volume(self):
+        container = self.cronjob()
+        mounts = {mount["name"]: mount["mountPath"] for mount in container["volumeMounts"]}
+        self.assertEqual("/data", mounts["ledger"])
+        self.assertEqual("/scripts", mounts["script"])
+        claim = next(volume for volume in documents()[2]["spec"]["jobTemplate"]["spec"]["template"]["spec"]["volumes"] if volume["name"] == "ledger")
+        self.assertEqual("image-ages", claim["persistentVolumeClaim"]["claimName"])
+        self.assertEqual("/data/images.csv", dict((item["name"], item["value"]) for item in container["env"])["LEDGER"])
+        self.assertEqual("1", dict((item["name"], item["value"]) for item in container["env"])["PUSH"])
 
-    def test_implausible_latest_version_is_unknown(self):
-        result = self.report("quay.io/jetstack/cert-manager-controller\tv1.16.2\t608111629")
-        self.assertIn('image_version_lookup_success{image="quay.io/jetstack/cert-manager-controller",current_version="v1.16.2",latest_version="608111629",reason="implausible-upstream-version"} 0', result.stdout)
-        self.assertIn('latest_version="608111629"} -1', result.stdout)
-
-    def test_subday_release_gap_does_not_erase_update_wait(self):
-        result = self.report("example/app\t1.0\t1.1", 'tag_created() { case "$2" in 1.0) echo 1700000000 ;; *) echo 1700003600 ;; esac; }')
-        line = next(line for line in result.stdout.splitlines() if line.startswith("image_update_waiting_days"))
-        self.assertGreater(int(line.rsplit(" ", 1)[1]), 0)
-
-    def source_rows(self, versions, failures):
-        success = json.dumps({"status": "success", "data": {"result": versions}})
-        failure = json.dumps({"status": "success", "data": {"result": failures}})
-        overrides = 'curl() { case "$*" in *version_checker_image_failures_total*) printf "%s" ' + shlex.quote(failure) + ' ;; *) printf "%s" ' + shlex.quote(success) + ' ;; esac; }'
-        prelude = script().split(': >"$WORK/out"', 1)[0]
-        return subprocess.run(["bash"], input=prelude + "\n" + overrides + "\nseries\n", capture_output=True, text=True)
-
-    def test_failure_of_new_tag_is_not_hidden_by_old_successful_tag(self):
-        result = self.source_rows(
-            [{"metric": {"image": "example/app", "current_version": "1", "latest_version": "1"}, "value": [0, "100"]}],
-            [{"metric": {"image": "example/app:2"}, "value": [0, "200"]}],
-        )
-        self.assertEqual(0, result.returncode, result.stderr)
-        self.assertIn("example/app\t1\t1", result.stdout)
-        self.assertIn("example/app\t2\tunknown", result.stdout)
-
-    def test_recent_failure_replaces_stale_success_for_same_reference(self):
-        result = self.source_rows(
-            [{"metric": {"image": "example/app", "current_version": "1", "latest_version": "1"}, "value": [0, "100"]}],
-            [{"metric": {"image": "example/app:1"}, "value": [0, "200"]}],
-        )
-        self.assertEqual("example/app\t1\tunknown", result.stdout.strip())
-
-    def test_recovery_supersedes_older_failure_for_same_reference(self):
-        result = self.source_rows(
-            [{"metric": {"image": "example/app", "current_version": "1", "latest_version": "1"}, "value": [0, "300"]}],
-            [{"metric": {"image": "example/app:1"}, "value": [0, "200"]}],
-        )
-        self.assertEqual("example/app\t1\t1", result.stdout.strip())
-
-    def test_registry_failure_images_are_reported_as_unknown(self):
-        overrides = '''curl() {
-          case "$*" in
-            *version_checker_image_failures_total*) printf '%s' '{"status":"success","data":{"result":[{"metric":{"image":"ghcr.io/example/app:1.2@sha256:abc"},"value":[0,"3"]}]}}' ;;
-            *) printf '%s' '{"status":"success","data":{"result":[]}}' ;;
-          esac
-        }'''
-        prelude = script().split(': >"$WORK/out"', 1)[0]
-        result = subprocess.run(["bash"], input=prelude + "\n" + overrides + "\nseries\n", capture_output=True, text=True)
-        self.assertEqual(0, result.returncode, result.stderr)
-        self.assertEqual("ghcr.io/example/app\t1.2@sha256:abc\tunknown", result.stdout.strip())
-
-    def test_dashboard_includes_failed_lookups_and_collection_health(self):
-        path = ROOT / "kubernetes/grafana/image-versions-dashboard.yml"
-        dashboard = json.loads(yaml.safe_load(path.read_text())["data"]["image-versions.json"])
-        self.assertIn("image_version_lookup_success", dashboard["templating"]["list"][0]["query"]["query"])
-        exprs = " ".join(target["expr"] for panel in dashboard["panels"] for target in panel.get("targets", []))
-        self.assertIn("image_report_last_success_timestamp_seconds", exprs)
-        self.assertIn("image_report_timestamp_seconds", exprs)
-        self.assertIn("version_checker_image_failures_total", exprs)
-
-    def test_dashboard_time_intervals_declare_units(self):
-        path = ROOT / "kubernetes/grafana/image-versions-dashboard.yml"
-        panels = json.loads(yaml.safe_load(path.read_text())["data"]["image-versions.json"])["panels"]
-        for metric, unit in [("image_update_waiting_days", "d"), ("image_report_last_success_timestamp_seconds", "s")]:
-            panel = next(panel for panel in panels if metric in panel["targets"][0]["expr"])
-            self.assertEqual(unit, panel["fieldConfig"]["defaults"]["unit"], panel["title"])
-
-    @unittest.skipUnless(os.environ.get("IMAGE_REPORT_TEST_VM"), "local VictoriaMetrics integration endpoint not configured")
-    def test_dashboard_newer_failure_supersedes_old_zero(self):
-        url = os.environ["IMAGE_REPORT_TEST_VM"]
-        self.assertRegex(url, r"^http://127\.0\.0\.1:[0-9]+$")
-        now = int(time.time())
-        lines = []
-        for version, value, timestamp in [("2", 0, now - 3600), ("3", -1, now - 60)]:
-            labels = f'image="test/report-freshness",current_version="1",latest_version="{version}"'
-            lines.extend([
-                f"image_report_timestamp_seconds{{{labels}}} {timestamp} {timestamp * 1000}",
-                f"image_update_waiting_days{{{labels}}} {value} {timestamp * 1000}",
-            ])
-        upload = subprocess.run(["curl", "-fsS", "-X", "POST", "--data-binary", "@-", url + "/api/v1/import/prometheus"], input="\n".join(lines) + "\n", text=True, capture_output=True)
-        self.assertEqual(0, upload.returncode, upload.stderr)
-        subprocess.run(["curl", "-fsS", url + "/internal/force_flush"], check=True, capture_output=True)
-        dashboard = json.loads(yaml.safe_load((ROOT / "kubernetes/grafana/image-versions-dashboard.yml").read_text())["data"]["image-versions.json"])
-        card = next(panel for panel in dashboard["panels"] if panel["id"] == 1)
-        query = card["targets"][0]["expr"].replace("$image", "test/report-freshness")
-        result = subprocess.run(["curl", "-fsS", "-G", url + "/api/v1/query", "--data-urlencode", "query=" + query], capture_output=True, text=True, check=True)
-        rows = json.loads(result.stdout)["data"]["result"]
-        self.assertEqual(1, len(rows))
-        self.assertEqual("-1", rows[0]["value"][1])
-        self.assertEqual("3", rows[0]["metric"]["latest_version"])
-
-    @unittest.skipUnless(os.environ.get("IMAGE_REPORT_TEST_ALPINE_ROOT"), "Alpine rootfs integration endpoint not configured")
-    def test_cronjob_startup_runs_in_alpine(self):
-        command = documents()[1]["spec"]["jobTemplate"]["spec"]["template"]["spec"]["containers"][0]["args"][0]
-        with tempfile.TemporaryDirectory() as directory:
-            pathlib.Path(directory, "outdated.sh").write_text('set -e\ndate --version >/dev/null\ndate -u -d "2026-11-24T19:50:11.49616Z" +%s\ndate -u -d "Fri, 26 Jun 2026 09:57:35 -0000" +%s\n')
-            invocation = ["nix", "shell", "nixpkgs#proot", "-c", "proot", "-0", "-r", os.environ["IMAGE_REPORT_TEST_ALPINE_ROOT"], "-b", "/etc/resolv.conf:/etc/resolv.conf", "-b", directory + ":/scripts", "-w", "/", "/bin/sh", "-c", "export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin; " + command]
-            result = subprocess.run(invocation, capture_output=True, text=True, timeout=120)
-        self.assertEqual(0, result.returncode, result.stderr)
-        self.assertEqual(["1795549811", "1782467855"], result.stdout.splitlines())
+    def test_claim_is_a_local_path_pvc(self):
+        claim = documents()[0]
+        self.assertEqual("PersistentVolumeClaim", claim["kind"])
+        self.assertEqual("local-path", claim["spec"]["storageClassName"])
+        self.assertEqual(["ReadWriteOnce"], claim["spec"]["accessModes"])
 
     def test_registry_dates_use_coreutils_in_cronjob(self):
-        command = documents()[1]["spec"]["jobTemplate"]["spec"]["template"]["spec"]["containers"][0]["args"][0]
+        command = self.cronjob()["args"][0]
         self.assertIn("coreutils", command)
         for stamp in ["2026-11-24T19:50:11.49616Z", "Fri, 26 Jun 2026 09:57:35 -0000"]:
             result = subprocess.run(["date", "-u", "-d", stamp, "+%s"], capture_output=True, text=True)
             self.assertEqual(0, result.returncode, result.stderr)
+
+    def alpine(self, command, scripts, extra_bindings=(), timeout=180):
+        rootfs = os.environ.get("IMAGE_REPORT_TEST_ALPINE_ROOT", "")
+        if not rootfs:
+            self.skipTest("Alpine rootfs integration endpoint not configured")
+        invocation = ["nix", "shell", "nixpkgs#proot", "-c", "proot", "-0", "-r", rootfs,
+                      "-b", "/etc/resolv.conf:/etc/resolv.conf", "-b", scripts + ":/scripts", "-w", "/",
+                      *[argument for binding in extra_bindings for argument in ("-b", binding)],
+                      "/bin/sh", "-c",
+                      "export PATH=/usr/local/bin:/usr/local/sbin:/usr/bin:/usr/sbin:/bin:/sbin; " + command]
+        return subprocess.run(invocation, capture_output=True, text=True, timeout=timeout)
+
+    def test_cronjob_startup_runs_in_alpine(self):
+        with tempfile.TemporaryDirectory() as directory:
+            pathlib.Path(directory, "ages.sh").write_text('set -e\ndate --version >/dev/null\ndate -u -d "2026-11-24T19:50:11.49616Z" +%s\ndate -u -d "Fri, 26 Jun 2026 09:57:35 -0000" +%s\n')
+            result = self.alpine(self.cronjob()["args"][0], directory)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual(["1795549811", "1782467855"], result.stdout.splitlines())
+
+    def test_collector_runs_in_alpine_userspace(self):
+        with tempfile.TemporaryDirectory() as scripts, tempfile.TemporaryDirectory() as data, tempfile.TemporaryDirectory() as binaries:
+            pathlib.Path(scripts, "ages.sh").write_text(script())
+            pathlib.Path(data, "seed").write_text("")
+            pathlib.Path(binaries, "curl").write_text("#!/bin/sh\n" + STUB_OK.replace("@QUERY@", shlex.quote(IMAGE_QUERY)).replace("@MANIFEST@", shlex.quote(MANIFEST_JSON)).replace("@BLOB@", shlex.quote(BLOB_JSON)))
+            pathlib.Path(binaries, "curl").chmod(0o755)
+            command = self.cronjob()["args"][0]
+            result = self.alpine("PUSH=0 LEDGER=/data/images.csv PROM_URL=http://prometheus.test " + command, scripts,
+                                 ["%s:/usr/local/bin" % binaries, "%s:/data" % data])
+            ledger = pathlib.Path(data, "images.csv")
+            self.assertTrue(ledger.exists(), result.stderr)
+            self.assertIn('image_lookup_success{image="docker.io/example/app",tag="1.0",digest="sha256:%s"} 1' % ("a" * 64), result.stdout)
+            self.assertIn("image,digest,tag,created,first_seen,last_seen", ledger.read_text())
+
+
+class QueryTests(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        url = os.environ.get("IMAGE_AGES_TEST_VM", "")
+        if not re.match(r"^http://127\.0\.0\.1:[0-9]+$", url):
+            raise unittest.SkipTest("local VictoriaMetrics integration endpoint not configured")
+        cls.url = url
+        cls.now = int(time.time())
+        cls.import_fixtures()
+
+    @classmethod
+    def import_fixtures(cls):
+        day = 86400
+        rows = [
+            (cls.now - 40 * day, cls.now - 3600, "ages.test/one/app", "1.0", "a" * 64, 1, ""),
+            (0, cls.now - 3600, "ages.test/two/app", "1.0", "b" * 64, 0, "registry-unauthorized"),
+            (cls.now - 5 * day, cls.now - 7200, "ages.test/three/app", "1.0", "c" * 64, 1, ""),
+            (0, cls.now - 60, "ages.test/three/app", "1.0", "c" * 64, 0, "no-build-timestamp"),
+            (0, cls.now - 7200, "ages.test/four/app", "1.0", "d" * 64, 0, "registry-unauthorized"),
+            (cls.now - 2 * day, cls.now - 60, "ages.test/four/app", "1.0", "d" * 64, 1, ""),
+            (cls.now - 100 * day, cls.now - 8 * 3600, "ages.test/five/app", "1.0", "e" * 64, 1, ""),
+        ]
+        lines = []
+        for created, stamp, image, tag, digest, success, reason in rows:
+            labels = 'image="%s",tag="%s",digest="sha256:%s"' % (image, tag, digest)
+            lines.append("image_created_timestamp_seconds{%s} %s %s" % (labels, created, stamp * 1000))
+            lines.append("image_lookup_success{%s} %s %s" % (labels, success, stamp * 1000))
+            if reason:
+                lines.append('image_lookup_failure{%s,reason="%s"} 1 %s' % (labels, reason, stamp * 1000))
+        lines.append("image_report_last_success_timestamp_seconds %s %s" % (cls.now - 60, (cls.now - 60) * 1000))
+        upload = subprocess.run(["curl", "-fsS", "-X", "POST", "--data-binary", "@-", cls.url + "/api/v1/import/prometheus"], input="\n".join(lines) + "\n", text=True, capture_output=True)
+        if upload.returncode != 0:
+            raise AssertionError(upload.stderr)
+        subprocess.run(["curl", "-fsS", cls.url + "/internal/force_flush"], check=True, capture_output=True)
+
+    def evaluate(self, identifier, image="ages.test/.*"):
+        expression = panel(identifier)["targets"][0]["expr"].replace("$image", image)
+        result = subprocess.run(["curl", "-fsS", "-G", self.url + "/api/v1/query", "--data-urlencode", "query=" + expression, "--data-urlencode", "time=%s" % self.now], capture_output=True, text=True, check=True)
+        return json.loads(result.stdout)["data"]["result"]
+
+    def by_image(self, identifier, image="ages.test/.*"):
+        return {row["metric"]["image"]: float(row["value"][1]) for row in self.evaluate(identifier, image)}
+
+    def scalar(self, identifier):
+        rows = self.evaluate(identifier)
+        self.assertEqual(1, len(rows))
+        return float(rows[0]["value"][1])
+
+    def test_dated_image_reports_its_age(self):
+        self.assertEqual(40, round(self.by_image(1, "ages.test/one/app")["ages.test/one/app"]))
+
+    def test_undateable_image_reports_the_sentinel(self):
+        self.assertEqual(-1, self.by_image(1, "ages.test/two/app")["ages.test/two/app"])
+
+    def test_newer_failure_supersedes_an_older_dated_collection(self):
+        self.assertEqual(-1, self.by_image(1, "ages.test/three/app")["ages.test/three/app"])
+
+    def test_newer_collection_supersedes_an_older_failure(self):
+        self.assertEqual(2, round(self.by_image(1, "ages.test/four/app")["ages.test/four/app"]))
+
+    def test_image_absent_from_the_window_leaves_no_card(self):
+        self.assertEqual({}, self.by_image(1, "ages.test/five/app"))
+
+    def test_undateable_count_and_table_agree_with_the_cards(self):
+        self.assertEqual(2, round(self.scalar(3)))
+        self.assertEqual({"ages.test/two/app", "ages.test/three/app"}, set(self.by_image(5)))
+        reasons = {row["metric"]["image"]: row["metric"]["reason"] for row in self.evaluate(5)}
+        self.assertEqual({"ages.test/two/app": "registry-unauthorized", "ages.test/three/app": "no-build-timestamp"}, reasons)
+
+    def test_heartbeat_reports_seconds_since_the_last_run(self):
+        self.assertEqual(60, round(self.scalar(2)))
+
+    def test_variable_lists_the_images_that_are_running(self):
+        result = subprocess.run(["curl", "-fsS", "-G", self.url + "/api/v1/label/image/values", "--data-urlencode", 'match[]=image_created_timestamp_seconds{image=~"ages.test/.*"}', "--data-urlencode", "start=%s" % (self.now - 6 * 3600), "--data-urlencode", "end=%s" % self.now], capture_output=True, text=True, check=True)
+        self.assertEqual(["ages.test/five/app", "ages.test/four/app", "ages.test/one/app", "ages.test/three/app", "ages.test/two/app"], sorted(json.loads(result.stdout)["data"]))
 
 
 if __name__ == "__main__":

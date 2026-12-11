@@ -1,0 +1,269 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: image-ages
+  namespace: monitoring
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 64Mi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: image-ages
+  namespace: monitoring
+data:
+  ages.sh: |
+    #!/usr/bin/env bash
+    set -uo pipefail
+    
+    VM=${VM_URL:-http://vmsingle-vmsingle.monitoring.svc.cluster.local:8429}
+    PROM=${PROM_URL:-http://prometheus-server.monitoring.svc.cluster.local}
+    LEDGER=${LEDGER:-/data/images.csv}
+    
+    TMPDIR=${TMPDIR:-/tmp}
+    [ -d "$TMPDIR" ] || TMPDIR=/tmp
+    WORK=$(mktemp -d) || exit 1
+    trap 'rm -rf "$WORK"' EXIT
+    
+    CREATED_AT=""
+    CREATED_EPOCH=""
+    REASON=""
+    
+    running_images() {
+      curl -fsS -m 20 -G "$PROM/api/v1/query" \
+        --data-urlencode 'query=count by (image, image_id) (kube_pod_container_info{image_id!=""} and on(namespace,pod) (kube_pod_status_phase{phase="Running"} == 1))' |
+        jq -r 'if .status == "success" and (.data.result | type == "array")
+               then .data.result[] | [.metric.image_id, (.metric.image // "")] | @tsv
+               else error("prometheus query failed") end'
+    }
+    
+    registry_host() {
+      case "$1" in
+        docker.io|index.docker.io) echo registry-1.docker.io ;;
+        *) echo "$1" ;;
+      esac
+    }
+    
+    registry_token() {
+      local out=""
+      case "$1" in
+        docker.io|index.docker.io)
+          out=$(curl -sS -m 20 "https://auth.docker.io/token?service=registry.docker.io&scope=repository:$2:pull" | jq -r '.token // empty')
+          ;;
+        ghcr.io)
+          out=$(curl -sS -m 20 "https://ghcr.io/token?scope=repository:$2:pull&service=ghcr.io" | jq -r '.token // empty')
+          ;;
+        quay.io)
+          out=$(curl -sS -m 20 "https://quay.io/v2/auth?service=quay.io&scope=repository:$2:pull" | jq -r '.token // empty')
+          ;;
+        public.ecr.aws)
+          out=$(curl -sS -m 20 "https://public.ecr.aws/token/?service=public.ecr.aws&scope=repository:$2:pull" | jq -r '.token // empty')
+          ;;
+        registry.k8s.io)
+          return 0
+          ;;
+        *)
+          out=$(curl -sS -m 20 "https://$1/v2/token?service=$1&scope=repository:$2:pull" | jq -r '.token // empty')
+          ;;
+      esac
+      printf '%s\n' "$out"
+    }
+    
+    image_created() {
+      local repo=$1 digest=$2 first registry path host tok m ref cfg auth=()
+      first=${repo%%/*}
+      case "$first" in
+        *.*|*:*) registry=$first; path=${repo#*/} ;;
+        *) registry=docker.io; case "$repo" in */*) path=$repo ;; *) path=library/$repo ;; esac ;;
+      esac
+      host=$(registry_host "$registry")
+      tok=$(registry_token "$registry" "$path")
+      auth=()
+      [ -n "$tok" ] && auth=(-H "Authorization: Bearer $tok")
+      m=$(curl -sSL -m 25 "${auth[@]}" \
+        -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
+        "https://$host/v2/$path/manifests/$digest")
+      if [ "$(jq -r 'has("manifests")' <<<"$m" 2>/dev/null)" = true ]; then
+        ref=$(jq -r '[.manifests[] | select((.annotations["vnd.docker.reference.type"] // "") == "") | select(.platform.architecture != null and .platform.architecture != "unknown")][0].digest // .manifests[0].digest' <<<"$m")
+        m=$(curl -sSL -m 25 "${auth[@]}" \
+          -H 'Accept: application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
+          "https://$host/v2/$path/manifests/$ref")
+      fi
+      cfg=$(jq -r '.config.digest // empty' <<<"$m" 2>/dev/null)
+      if [ -z "$cfg" ]; then
+        case "$(jq -r '.errors[0].code // empty' <<<"$m" 2>/dev/null)" in
+          UNAUTHORIZED|DENIED) REASON=registry-unauthorized ;;
+          MANIFEST_UNKNOWN|NAME_UNKNOWN) REASON=registry-unknown-image ;;
+          *) REASON=registry-unavailable ;;
+        esac
+        return 1
+      fi
+      CREATED_AT=$(curl -sSL -m 25 "${auth[@]}" "https://$host/v2/$path/blobs/$cfg" | jq -r '.created // empty' 2>/dev/null)
+      case "${CREATED_AT%%-*}" in
+        2[0-9][0-9][0-9]) : ;;
+        *)
+          REASON=no-build-timestamp
+          return 1
+          ;;
+      esac
+      [ "${CREATED_AT%%-*}" -gt 2000 ] || {
+        REASON=no-build-timestamp
+        return 1
+      }
+      CREATED_EPOCH=$(date -u -d "$CREATED_AT" +%s 2>/dev/null) || {
+        REASON=no-build-timestamp
+        return 1
+      }
+      [ -n "$CREATED_EPOCH" ]
+    }
+    
+    ref_tag() {
+      local image=$1 repo=$2 ref
+      case "$image" in
+        *@*) ref=${image%@*} ;;
+        *) ref=$image ;;
+      esac
+      case "$ref" in
+        sha256:*|"$repo") printf 'untagged\n' ;;
+        "$repo":*) printf '%s\n' "${ref#"$repo":}" ;;
+        *:*) printf '%s\n' "${ref##*:}" ;;
+        *) printf 'untagged\n' ;;
+      esac
+    }
+    
+    label_value() {
+      printf '%s' "$1" | tr -d '"\\' | tr -c '[:print:]' '_'
+    }
+    
+    : >"$WORK/out"
+    running_images >"$WORK/images" || exit 1
+    [ -s "$WORK/images" ] || exit 1
+    [ -d "$(dirname "$LEDGER")" ] || exit 1
+    
+    now=$(date -u +%s)
+    now_stamp=$(date -u -d "@$now" +%Y-%m-%dT%H:%M:%SZ)
+    declare -A LED_CREATED=() LED_TAG=() LED_FIRST=() LED_LAST=() LED_SEEN=()
+    if [ -f "$LEDGER" ]; then
+      while IFS=, read -r l_image l_digest l_tag l_created l_first l_last; do
+        if [ -z "${l_image:-}" ] || [ "$l_image" = image ]; then continue; fi
+        LED_CREATED["$l_image $l_digest"]=$l_created
+        LED_TAG["$l_image $l_digest"]=$l_tag
+        LED_FIRST["$l_image $l_digest"]=$l_first
+        LED_LAST["$l_image $l_digest"]=$l_last
+        LED_SEEN["$l_image $l_digest"]=0
+      done <"$LEDGER"
+    fi
+    
+    while IFS=$'\t' read -r image_id image; do
+      case "$image_id" in
+        *@sha256:*) repo=${image_id%@*}; digest=${image_id#*@} ;;
+        *) continue ;;
+      esac
+      repo=$(label_value "$repo")
+      tag=$(label_value "$(ref_tag "$image" "$repo")")
+      key="$repo $digest"
+      created=${LED_CREATED[$key]:-}
+      created_epoch=""
+      if [ -n "$created" ]; then
+        created_epoch=$(date -u -d "$created" +%s 2>/dev/null)
+        [ -n "$created_epoch" ] || created=""
+      fi
+      if [ -z "$created" ]; then
+        REASON=registry-unavailable
+        if image_created "$repo" "$digest"; then
+          created=$CREATED_AT
+          created_epoch=$CREATED_EPOCH
+          LED_CREATED[$key]=$created
+          LED_TAG[$key]=$tag
+          LED_FIRST[$key]=$now_stamp
+        else
+          created_epoch=""
+        fi
+      fi
+      LED_SEEN[$key]=1
+      LED_LAST[$key]=$now_stamp
+      success=1
+      if [ -z "$created_epoch" ]; then
+        success=0
+        created_epoch=0
+        printf '%s: %s\n' "$repo" "$REASON" >&2
+      fi
+      {
+        printf 'image_created_timestamp_seconds{image="%s",tag="%s",digest="%s"} %s\n' "$repo" "$tag" "$digest" "$created_epoch"
+        printf 'image_lookup_success{image="%s",tag="%s",digest="%s"} %s\n' "$repo" "$tag" "$digest" "$success"
+        if [ "$success" = 0 ]; then
+          printf 'image_lookup_failure{image="%s",tag="%s",digest="%s",reason="%s"} 1\n' "$repo" "$tag" "$digest" "$REASON"
+        fi
+      } >>"$WORK/out"
+    done <"$WORK/images"
+    
+    [ -s "$WORK/out" ] || exit 1
+    printf 'image_report_last_success_timestamp_seconds %s\n' "$now" >>"$WORK/out"
+    
+    : >"$WORK/rows"
+    for key in "${!LED_SEEN[@]}"; do
+      [ -n "${LED_CREATED[$key]:-}" ] || continue
+      printf '%s,%s,%s,%s,%s,%s\n' "${key%% *}" "${key#* }" "${LED_TAG[$key]:-}" "${LED_CREATED[$key]}" "${LED_FIRST[$key]:-}" "${LED_LAST[$key]:-}" >>"$WORK/rows"
+    done
+    { printf 'image,digest,tag,created,first_seen,last_seen\n'; sort "$WORK/rows"; } >"$WORK/ledger" && mv "$WORK/ledger" "$LEDGER"
+    
+    cat "$WORK/out"
+    if [ "${PUSH:-0}" = 1 ]; then
+      curl -fsS -m 30 -X POST --data-binary @"$WORK/out" "$VM/api/v1/import/prometheus" >/dev/null || exit 1
+    fi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: image-ages
+  namespace: monitoring
+spec:
+  schedule: "23 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          containers:
+            - name: image-ages
+              image: alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+              command: ["/bin/sh", "-c"]
+              args:
+                - apk add --no-cache bash coreutils curl jq >/dev/null && date --version >/dev/null && bash /scripts/ages.sh
+              env:
+                - name: PUSH
+                  value: "1"
+                - name: VM_URL
+                  value: http://vmsingle-vmsingle.monitoring.svc.cluster.local:8429
+                - name: PROM_URL
+                  value: http://prometheus-server.monitoring.svc.cluster.local
+                - name: LEDGER
+                  value: /data/images.csv
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: script
+                  mountPath: /scripts
+                - name: ledger
+                  mountPath: /data
+          volumes:
+            - name: script
+              configMap:
+                name: image-ages
+            - name: ledger
+              persistentVolumeClaim:
+                claimName: image-ages

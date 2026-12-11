@@ -1,22 +1,22 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: grafana-dashboard-image-versions
+  name: grafana-dashboard-image-ages
   namespace: monitoring
   labels:
     grafana_dashboard: "1"
 data:
-  image-versions.json: |
+  image-ages.json: |
     {
-      "uid": "image-versions",
-      "title": "Image versions",
+      "uid": "image-ages",
+      "title": "Image ages",
       "tags": [
         "images",
         "cleanup"
       ],
       "timezone": "browser",
       "schemaVersion": 39,
-      "version": 5,
+      "version": 1,
       "refresh": "5m",
       "editable": true,
       "time": {
@@ -33,9 +33,9 @@ data:
               "type": "prometheus",
               "uid": "victoriametrics"
             },
-            "definition": "label_values({__name__=~\"image_version_lookup_success|version_checker_is_latest_version\"}, image)",
+            "definition": "label_values(image_created_timestamp_seconds, image)",
             "query": {
-              "query": "label_values({__name__=~\"image_version_lookup_success|version_checker_is_latest_version\"}, image)",
+              "query": "label_values(image_created_timestamp_seconds, image)",
               "refId": "image"
             },
             "refresh": 1,
@@ -63,12 +63,12 @@ data:
         {
           "id": 5,
           "type": "table",
-          "title": "Why lookups failed",
-          "description": "Images whose newest report has no release date, with the reason the collector recorded for the failed lookup. A lookup that succeeded has no reason and no row here.",
+          "title": "Undateable images",
           "datasource": {
             "type": "prometheus",
             "uid": "victoriametrics"
           },
+          "description": "Images running on the cluster whose newest collection has no usable build date, with the reason the collector recorded. An image that was dated successfully has no row here.",
           "gridPos": {
             "x": 0,
             "y": 0,
@@ -82,8 +82,8 @@ data:
                 "type": "prometheus",
                 "uid": "victoriametrics"
               },
-              "expr": "last_over_time(image_version_lookup_success{image=~\"$image\"}[2h]) == 0 and on(image, current_version, latest_version) (last_over_time(image_report_timestamp_seconds{image=~\"$image\"}[2h]) == on(image) group_left max by(image) (last_over_time(image_report_timestamp_seconds{image=~\"$image\"}[2h])))",
-              "format": "table",
+              "expr": "last_over_time(image_lookup_failure{image=~\"$image\"}[6h]) and on(image,tag,digest) (last_over_time(image_lookup_success{image=~\"$image\"}[6h]) == 0)",
+              "legendFormat": "",
               "instant": true,
               "range": false
             }
@@ -101,7 +101,7 @@ data:
             },
             "sortBy": [
               {
-                "displayName": "reason",
+                "displayName": "image",
                 "desc": false
               }
             ]
@@ -140,7 +140,7 @@ data:
                 "properties": [
                   {
                     "id": "custom.width",
-                    "value": 260
+                    "value": 220
                   }
                 ]
               }
@@ -150,12 +150,12 @@ data:
         {
           "id": 2,
           "type": "stat",
-          "title": "Last successful report",
-          "description": "",
+          "title": "Last successful collection",
           "datasource": {
             "type": "prometheus",
             "uid": "victoriametrics"
           },
+          "description": "Seconds since the last complete collector run. The cards read the newest collection within six hours, so this card is what says whether that collection is current.",
           "gridPos": {
             "x": 0,
             "y": 6,
@@ -170,7 +170,7 @@ data:
                 "uid": "victoriametrics"
               },
               "expr": "time() - max(last_over_time(image_report_last_success_timestamp_seconds[24h]))",
-              "legendFormat": "Last successful report",
+              "legendFormat": "Last successful collection",
               "instant": true,
               "range": false
             }
@@ -211,7 +211,7 @@ data:
                   },
                   {
                     "color": "orange",
-                    "value": 7200
+                    "value": 5400
                   }
                 ]
               },
@@ -223,12 +223,12 @@ data:
         {
           "id": 3,
           "type": "stat",
-          "title": "Unknown release dates",
-          "description": "",
+          "title": "Undateable images",
           "datasource": {
             "type": "prometheus",
             "uid": "victoriametrics"
           },
+          "description": "Images whose newest collection carries no build date. n/a means no collection inside six hours, which the card to the left explains.",
           "gridPos": {
             "x": 8,
             "y": 6,
@@ -242,8 +242,8 @@ data:
                 "type": "prometheus",
                 "uid": "victoriametrics"
               },
-              "expr": "sum(1 - min by(image) (last_over_time(image_version_lookup_success[2h]) and on(image,current_version,latest_version) (last_over_time(image_report_timestamp_seconds[2h]) == on(image) group_left max by(image) (last_over_time(image_report_timestamp_seconds[2h])))))",
-              "legendFormat": "Unknown release dates",
+              "expr": "count(last_over_time(image_lookup_success{image=~\"$image\"}[6h]) == 0) or (last_over_time(image_report_last_success_timestamp_seconds[6h]) * 0)",
+              "legendFormat": "Undateable images",
               "instant": true,
               "range": false
             }
@@ -281,75 +281,10 @@ data:
                   {
                     "color": "transparent",
                     "value": null
-                  }
-                ]
-              },
-              "noValue": "n/a"
-            },
-            "overrides": []
-          }
-        },
-        {
-          "id": 4,
-          "type": "stat",
-          "title": "Registry lookup failures (2h)",
-          "description": "",
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "gridPos": {
-            "x": 16,
-            "y": 6,
-            "w": 8,
-            "h": 4
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "datasource": {
-                "type": "prometheus",
-                "uid": "victoriametrics"
-              },
-              "expr": "count(sum by(image) (increase(version_checker_image_failures_total[2h])) > 0) or (count(version_checker_last_checked) * 0)",
-              "legendFormat": "Registry lookup failures (2h)",
-              "instant": true,
-              "range": false
-            }
-          ],
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "orientation": "auto",
-            "textMode": "value_and_name",
-            "colorMode": "background",
-            "graphMode": "none",
-            "justifyMode": "auto",
-            "wideLayout": false,
-            "text": {
-              "valueSize": 30,
-              "titleSize": 14
-            }
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "none",
-              "decimals": 0,
-              "color": {
-                "mode": "thresholds"
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
+                  },
                   {
-                    "color": "transparent",
-                    "value": null
+                    "color": "orange",
+                    "value": 1
                   }
                 ]
               },
@@ -362,16 +297,16 @@ data:
           "id": 1,
           "type": "stat",
           "title": "$image",
-          "description": "Days the newest update has been available, not the release-to-release age gap. Matching digests are current. n/a means lookup failure, invalid upstream version, or no fresh report within two hours. Only the newest collection per image is displayed. Registry failures are included, not hidden.",
           "datasource": {
             "type": "prometheus",
             "uid": "victoriametrics"
           },
+          "description": "Days since the image was built, from the creation date the registry reports for that exact digest. n/a means the build date could not be read, or nothing reported the image inside the last six hours.",
           "gridPos": {
-            "h": 4,
-            "w": 6,
             "x": 0,
-            "y": 10
+            "y": 10,
+            "w": 6,
+            "h": 4
           },
           "targets": [
             {
@@ -380,8 +315,8 @@ data:
                 "type": "prometheus",
                 "uid": "victoriametrics"
               },
-              "expr": "(last_over_time(image_update_waiting_days{image=~\"$image\"}[2h]) and on(image,current_version,latest_version) (last_over_time(image_report_timestamp_seconds{image=~\"$image\"}[2h]) == on(image) group_left max by(image) (last_over_time(image_report_timestamp_seconds{image=~\"$image\"}[2h])))) or on(image) label_replace(label_replace(label_replace(max by (image, current_version, latest_version) (version_checker_is_latest_version{image=~\"$image\"}) * 0 - 1, \"current_version\", \"$1\", \"current_version\", \"([^@]+)@.*\"), \"latest_version\", \"$1\", \"latest_version\", \"([^@]+)@.*\"), \"current_version\", \"digest\", \"current_version\", \"sha256:.*\")",
-              "legendFormat": "{{current_version}} \u2192 {{latest_version}}",
+              "expr": "label_replace((time() - last_over_time(image_created_timestamp_seconds{image=~\"$image\"}[6h])) / 86400 * last_over_time(image_lookup_success{image=~\"$image\"}[6h]) + (1 - last_over_time(image_lookup_success{image=~\"$image\"}[6h])) * -1, \"digest\", \"$1\", \"digest\", \"^(sha256:[0-9a-f]{7}).*\")",
+              "legendFormat": "{{tag}} {{digest}}",
               "instant": true,
               "range": false
             }
@@ -433,7 +368,7 @@ data:
                   },
                   {
                     "color": "#7f1d1d",
-                    "value": 7,
+                    "value": 30,
                     "gt": true
                   }
                 ]
