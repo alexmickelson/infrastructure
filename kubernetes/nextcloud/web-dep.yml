@@ -22,7 +22,7 @@ spec:
         runAsGroup: 1000
       containers:
         - name: nextcloud
-          image: nextcloud:34@sha256:143c5910670b7364debbbbe99a82924d96dfe0a5fcc00c2c8639b366ffc4916c
+          image: nextcloud:34@sha256:6ecb20cdb59869074df879aa24b0e1ec6087920a07ae3ea915815df47bfb89df
           env:
             - name: TZ
               value: America/Denver
