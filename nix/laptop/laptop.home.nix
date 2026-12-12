@@ -124,6 +124,9 @@ in
       background-opacity-cells = true;
       background-blur = true;
       window-padding-y = 2;
+      clipboard-read = "allow";
+      clipboard-write = "allow";
+      shell-integration-features = "ssh-terminfo";
       # shell-integration = "detect";
       keybind = [
         "ctrl+shift+equal=increase_font_size:1"

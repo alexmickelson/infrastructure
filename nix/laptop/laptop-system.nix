@@ -7,7 +7,6 @@
 {
   imports = [
     ./gnome/default.nix
-    ./touchpad/keep-controller-powered.nix
   ];
 
   nixpkgs.config = {
