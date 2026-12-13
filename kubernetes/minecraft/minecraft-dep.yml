@@ -25,8 +25,8 @@ spec:
     spec:
       terminationGracePeriodSeconds: 60
       containers:
-      - name: minecraft-create-evolution
-        image: itzg/minecraft-server:java21@sha256:ff4b791cf9e892957f814a43a1c4e8d648d44a83f5265b43fd37df73260ea348
+      - name: minecraft
+        image: itzg/minecraft-server:java17@sha256:65c635291ac1927347b01e21af29260156e5cffae62c1a12738dc72991a073fc
         stdin: true
         tty: true
         env:
@@ -35,9 +35,9 @@ spec:
         - name: TYPE
           value: "AUTO_CURSEFORGE"
         - name: CF_SLUG
-          value: "create-evolution-renewed"
+          value: "lunchtime-cozy-create-cooking"
         - name: CF_FILE_ID
-          value: "9026087"
+          value: "10170826"
         - name: MEMORY
           value: "8G"
         - name: SERVER_PORT
@@ -49,7 +49,7 @@ spec:
             shaderpacks/**
             resourcepacks/**
         volumeMounts:
-        - name: create-evolution-data
+        - name: lunchtime-cozy-data
           mountPath: /data
         lifecycle:
           preStop:
@@ -61,7 +61,7 @@ spec:
           limits:
             memory: "10Gi"
       volumes:
-      - name: create-evolution-data
+      - name: lunchtime-cozy-data
         hostPath:
-          path: /data/minecraft/create-evolution-data
+          path: /data/minecraft/lunchtime-cozy-data
           type: DirectoryOrCreate

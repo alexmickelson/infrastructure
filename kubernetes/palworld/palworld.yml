@@ -53,7 +53,7 @@ metadata:
   name: palworld
   namespace: palworld
 spec:
-  replicas: 1
+  replicas: 0
   revisionHistoryLimit: 3
   strategy:
     type: Recreate
