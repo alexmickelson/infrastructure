@@ -48,6 +48,12 @@ spec:
           value: |
             shaderpacks/**
             resourcepacks/**
+        - name: CF_EXCLUDE_MODS
+          value: |
+            atmospherics
+            online-emotes
+        - name: CF_FORCE_SYNCHRONIZE
+          value: "true"
         volumeMounts:
         - name: lunchtime-cozy-data
           mountPath: /data
