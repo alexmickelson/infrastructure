@@ -26,7 +26,7 @@ spec:
       terminationGracePeriodSeconds: 60
       containers:
       - name: minecraft
-        image: itzg/minecraft-server:java17@sha256:65c635291ac1927347b01e21af29260156e5cffae62c1a12738dc72991a073fc
+        image: itzg/minecraft-server:java17@sha256:235396e64a1409d9199a60b96090997622ae31d76bd30cf6a42098b77d53befe
         stdin: true
         tty: true
         env:
