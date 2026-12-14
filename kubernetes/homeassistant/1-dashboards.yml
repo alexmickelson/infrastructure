@@ -85,7 +85,7 @@ data:
                 heading: Kitchen
               - type: tile
                 entity: light.kitchen_nightlight
-                name: Bedroom Nightlight
+                name: Kitchen Nightlight
                 tap_action:
                   action: more-info
                 features:
