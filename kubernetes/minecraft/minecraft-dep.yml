@@ -65,7 +65,7 @@ spec:
           requests:
             memory: "8Gi"
           limits:
-            memory: "10Gi"
+            memory: "12Gi"
       volumes:
       - name: lunchtime-cozy-data
         hostPath:
