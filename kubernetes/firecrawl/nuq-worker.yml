@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: firecrawl-nuq-worker
-          image: ghcr.io/firecrawl/firecrawl:2.11.965@sha256:00b59f088b0af7c15ec7ab47b7fbf753acadc438e586bf1c1df11d380548cee2
+          image: ghcr.io/firecrawl/firecrawl:2.11.971@sha256:7d1fe75cf17a3b047a957eb96c72d8f49fce2efcbeb8e37954e94af8332fd67b
           command: ["node", "dist/src/services/worker/nuq-worker.js"]
           ports:
             - containerPort: 3006
