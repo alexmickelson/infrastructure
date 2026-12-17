@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   mice = [
     {
@@ -25,7 +30,7 @@ in
         devices = map (mouse: {
           inherit (mouse) name;
           hiresscroll = {
-            hires = true;
+            hires = false;
             invert = false;
             target = false;
           };
