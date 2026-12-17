@@ -1,19 +1,45 @@
-{ pkgs, lib, ... }:
+{ config, pkgs, lib, ... }:
+let
+  cfg = config.services.alex-forgejo-runner;
+in
 {
-  services.gitea-actions-runner = {
-    instances.infrastructure = {
-      enable = true;
-      name = "infrastructure-runner";
-      url = "https://git.alexmickelson.guru";
-      tokenFile = "/data/runner/gitea-infrastructure-token.txt";
-      labels = [
+  options.services.alex-forgejo-runner = {
+    instance = lib.mkOption {
+      type = lib.types.str;
+      default = "infrastructure";
+    };
+    runnerName = lib.mkOption {
+      type = lib.types.str;
+      default = "infrastructure-runner";
+    };
+    tokenFile = lib.mkOption {
+      type = lib.types.str;
+      default = "/data/runner/gitea-infrastructure-token.txt";
+    };
+    labels = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [
         "self-hosted"
         "home-server"
         "self-hosted:host"
         "home-server:host"
         "native:host"
       ];
-      hostPackages = with pkgs; [
+    };
+    zfsPools = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [
+        "data-ssd"
+        "backup"
+      ];
+    };
+    extraGroups = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [ "docker" ];
+    };
+    hostPackages = lib.mkOption {
+      type = lib.types.listOf lib.types.package;
+      default = with pkgs; [
         bashNonInteractive
         bash
         coreutils
@@ -31,6 +57,18 @@
         openssl
         gettext
       ];
+    };
+  };
+
+  config = {
+  services.gitea-actions-runner = {
+    instances.${cfg.instance} = {
+      enable = true;
+      name = cfg.runnerName;
+      url = "https://git.alexmickelson.guru";
+      tokenFile = cfg.tokenFile;
+      labels = cfg.labels;
+      hostPackages = cfg.hostPackages;
       settings = {
         container = { 
           enabled = false;
@@ -48,7 +86,7 @@
     home = "/home/gitea-runner";
     createHome = true;
     group = "gitea-runner";
-    extraGroups = [ "docker" ];
+    extraGroups = cfg.extraGroups;
     packages = with pkgs; [
       kubernetes-helm
       nodejs_24
@@ -75,7 +113,7 @@
   system.activationScripts.zfs-delegate-gitea-runner = {
     text = 
       let
-        poolNames = [ "data-ssd" "backup" ];
+        poolNames = cfg.zfsPools;
         permissions = "compression,create,destroy,mount,mountpoint,receive,rollback,send,snapshot,hold";
       in
       ''
@@ -86,8 +124,9 @@
     deps = [ ];
   };
 
-  systemd.services.gitea-runner-infrastructure.serviceConfig = {
-    WorkingDirectory = lib.mkForce "/var/lib/gitea-runner/infrastructure";
+  systemd.services."gitea-runner-${cfg.instance}" = {
+  serviceConfig = {
+    WorkingDirectory = lib.mkForce "/var/lib/gitea-runner/${cfg.instance}";
     
     User = lib.mkForce "gitea-runner";
     Group = lib.mkForce "gitea-runner";
@@ -128,5 +167,7 @@
     Restart = lib.mkForce "always";
   };
 
-  systemd.services.gitea-runner-infrastructure.path = [ pkgs.sudo ];
+  path = [ pkgs.sudo ];
+  };
+  };
 }

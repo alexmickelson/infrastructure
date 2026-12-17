@@ -1,13 +1,13 @@
 { pkgs, ... }:
 
 {
+  imports = [ ../modules/gitea-runner.nix ];
+
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
   boot.supportedFilesystems = [ "zfs" ];
   boot.zfs.forceImportRoot = false;
-  # boot.zfs.extraPools = [
-  #   "pool-name"
-  # ];
+  boot.zfs.extraPools = [ "backup" ];
 
   networking.hostName = "backup";
   networking.hostId = "28661dba";
@@ -41,6 +41,30 @@
 
   programs.fish.enable = true;
   environment.systemPackages = [ pkgs.zfs ];
+
+  services.alex-forgejo-runner = {
+    instance = "backup";
+    runnerName = "backup-runner";
+    tokenFile = "/var/lib/gitea-runner/gitea-backup-token.txt";
+    labels = [
+      "backup-server"
+      "backup-server:host"
+    ];
+    zfsPools = [ "backup" ];
+    extraGroups = [ ];
+    hostPackages = with pkgs; [
+      bashNonInteractive
+      bash
+      coreutils
+      git
+      zfs
+      sanoid
+      mbuffer
+      lzop
+      openssh
+      curl
+    ];
+  };
   services.openssh.enable = true;
   services.tailscale.enable = true;
 
