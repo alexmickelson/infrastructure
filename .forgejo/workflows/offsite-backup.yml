@@ -7,7 +7,7 @@ jobs:
   offsite-backup:
     runs-on: [backup-server]
     env:
-      SOURCE: forgejo-runner@home-server
+      SOURCE: forgejo-runner@server.alexmickelson.guru
       SOURCE_DATA: backup/data
       SOURCE_MEDIA: backup/media
     steps:
