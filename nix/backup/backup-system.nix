@@ -56,12 +56,7 @@
 
   services.alex-forgejo-runner = {
     instance = "backup";
-    runnerName = "backup-runner";
-    tokenFile = "/var/lib/forgejo-runner/forgejo-backup-token.txt";
-    labels = [
-      "backup-server"
-      "backup-server:host"
-    ];
+    configFile = "/var/lib/forgejo-runner/runner.yml";
     zfsPools = [ "backup" ];
     extraGroups = [ ];
     hostPackages = with pkgs; [

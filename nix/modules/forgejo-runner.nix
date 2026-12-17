@@ -1,12 +1,6 @@
 { config, pkgs, lib, ... }:
 let
   cfg = config.services.alex-forgejo-runner;
-
-  settingsFormat = pkgs.formats.yaml { };
-  generatedConfig = settingsFormat.generate "forgejo-runner-${cfg.instance}.yaml" {
-    container.enabled = false;
-    runner.capacity = 5;
-  };
 in
 {
   options.services.alex-forgejo-runner = {
@@ -14,27 +8,8 @@ in
       type = lib.types.str;
       default = "infrastructure";
     };
-    runnerName = lib.mkOption {
-      type = lib.types.str;
-      default = "infrastructure-runner";
-    };
-    tokenFile = lib.mkOption {
-      type = lib.types.str;
-      default = "/data/runner/gitea-infrastructure-token.txt";
-    };
     configFile = lib.mkOption {
-      type = lib.types.nullOr lib.types.str;
-      default = null;
-    };
-    labels = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = [
-        "self-hosted"
-        "home-server"
-        "self-hosted:host"
-        "home-server:host"
-        "native:host"
-      ];
+      type = lib.types.str;
     };
     zfsPools = lib.mkOption {
       type = lib.types.listOf lib.types.str;
@@ -135,39 +110,7 @@ in
       };
 
       serviceConfig = {
-        ExecStartPre = lib.optional (cfg.configFile == null) (
-          pkgs.writeShellScript "forgejo-register-runner-${cfg.instance}" ''
-            INSTANCE_DIR=/var/lib/forgejo-runner/${cfg.instance}
-            mkdir -vp "$INSTANCE_DIR"
-            cd "$INSTANCE_DIR"
-
-            TOKEN="$(cat "$CREDENTIALS_DIRECTORY/token")"
-            TOKEN="''${TOKEN#TOKEN=}"
-            TOKEN="$(printf '%s' "$TOKEN" | tr -d '[:space:]')"
-            export TOKEN_HASH_CURRENT="$(printf '%s' "$TOKEN" | sha256sum | cut -d' ' -f1)"
-            export TOKEN_HASH_STORED="$(cat "$INSTANCE_DIR/.token-hash" 2>/dev/null || echo "")"
-            export LABELS_WANTED="$(printf '%s\n' ${lib.concatMapStringsSep " " (label: lib.escapeShellArg label) cfg.labels} | sort)"
-            export LABELS_CURRENT="$(cat "$INSTANCE_DIR/.labels" 2>/dev/null || echo 0)"
-
-            if [ ! -e "$INSTANCE_DIR/.runner" ] || [ "$LABELS_WANTED" != "$LABELS_CURRENT" ] || [ "$TOKEN_HASH_CURRENT" != "$TOKEN_HASH_STORED" ]; then
-              rm -v "$INSTANCE_DIR/.runner" || true
-
-              ${pkgs.forgejo-runner}/bin/forgejo-runner register --no-interactive \
-                --instance https://git.alexmickelson.guru \
-                --token "$TOKEN" \
-                --name ${lib.escapeShellArg cfg.runnerName} \
-                --labels ${lib.escapeShellArg (lib.concatStringsSep "," cfg.labels)} \
-                --config ${generatedConfig}
-
-              printf '%s' "$TOKEN_HASH_CURRENT" > "$INSTANCE_DIR/.token-hash"
-              echo "$LABELS_WANTED" > "$INSTANCE_DIR/.labels"
-            fi
-          ''
-        );
-
-        ExecStart = "${pkgs.forgejo-runner}/bin/forgejo-runner daemon --config ${
-          if cfg.configFile != null then cfg.configFile else generatedConfig
-        }";
+        ExecStart = "${pkgs.forgejo-runner}/bin/forgejo-runner daemon --config ${cfg.configFile}";
         WorkingDirectory = "/var/lib/forgejo-runner/${cfg.instance}";
         User = "forgejo-runner";
         Group = "forgejo-runner";
@@ -201,8 +144,6 @@ in
 
         DeviceAllow = [ "/dev/zfs rw" ];
         DevicePolicy = "auto";
-
-        LoadCredential = lib.optional (cfg.configFile == null) "token:${cfg.tokenFile}";
       };
     };
 
