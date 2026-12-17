@@ -12,6 +12,9 @@
     ../modules/forgejo-runner.nix
   ];
   services.k3s.nodeIp = "100.110.207.108";
+  services.alex-forgejo-runner = {
+    configFile = "/data/runner/forgejo-runner.yml";
+  };
 
   security.pam.loginLimits = [
     {

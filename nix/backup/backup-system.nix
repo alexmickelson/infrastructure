@@ -1,7 +1,7 @@
 { pkgs, ... }:
 
 {
-  imports = [ ../modules/gitea-runner.nix ];
+  imports = [ ../modules/forgejo-runner.nix ];
 
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
@@ -57,7 +57,7 @@
   services.alex-forgejo-runner = {
     instance = "backup";
     runnerName = "backup-runner";
-    tokenFile = "/var/lib/gitea-runner/gitea-backup-token.txt";
+    tokenFile = "/var/lib/forgejo-runner/forgejo-backup-token.txt";
     labels = [
       "backup-server"
       "backup-server:host"

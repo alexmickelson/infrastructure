@@ -7,7 +7,7 @@ jobs:
   offsite-backup:
     runs-on: [backup-server]
     env:
-      SOURCE: root@home-server
+      SOURCE: forgejo-runner@home-server
       SOURCE_DATA: backup/data
       SOURCE_MEDIA: backup/media
     steps:
@@ -20,12 +20,16 @@ jobs:
           syncoid \
             --recursive \
             --no-privilege-elevation \
+            --sshkey=/home/forgejo-runner/.ssh/id_ed25519 \
+            --sshoption=StrictHostKeyChecking=accept-new \
               "${SOURCE}:${SOURCE_DATA}" \
               backup/data
 
           syncoid \
             --recursive \
             --no-privilege-elevation \
+            --sshkey=/home/forgejo-runner/.ssh/id_ed25519 \
+            --sshoption=StrictHostKeyChecking=accept-new \
               "${SOURCE}:${SOURCE_MEDIA}" \
               backup/media
 
