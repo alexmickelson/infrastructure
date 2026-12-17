@@ -42,6 +42,18 @@
   programs.fish.enable = true;
   environment.systemPackages = [ pkgs.zfs ];
 
+  services.sanoid = {
+    enable = true;
+    templates.offsite = {
+      daily = 7;
+      monthly = 6;
+      autoprune = true;
+      autosnap = false;
+    };
+    datasets."backup/data".useTemplate = [ "offsite" ];
+    datasets."backup/media".useTemplate = [ "offsite" ];
+  };
+
   services.alex-forgejo-runner = {
     instance = "backup";
     runnerName = "backup-runner";

@@ -1,0 +1,45 @@
+name: Offsite ZFS Backup
+on:
+  schedule:
+    - cron: 0 2 * * *
+  workflow_dispatch:
+jobs:
+  offsite-backup:
+    runs-on: [backup-server]
+    env:
+      SOURCE: root@home-server
+      SOURCE_DATA: backup/data
+      SOURCE_MEDIA: backup/media
+    steps:
+      - name: run syncoid
+        run: |
+          zpool status
+          echo ""
+          zfs list
+          echo ""
+          syncoid \
+            --recursive \
+            --no-privilege-elevation \
+              "${SOURCE}:${SOURCE_DATA}" \
+              backup/data
+
+          syncoid \
+            --recursive \
+            --no-privilege-elevation \
+              "${SOURCE}:${SOURCE_MEDIA}" \
+              backup/media
+
+  notify-on-failure:
+    runs-on: [home-server]
+    needs: offsite-backup
+    if: failure()
+    uses: ./.forgejo/workflows/notify-ntfy.yml
+    secrets:
+      NTFY_CHANNEL: ${{ secrets.NTFY_CHANNEL }}
+    with:
+      title: "Offsite ZFS Backup Failed"
+      message: |
+        Failed to back up ZFS datasets offsite
+      action_url: "https://git.alexmickelson.guru/${{ forgejo.repository }}/actions/runs/${{ forgejo.run_number }}"
+      priority: "high"
+      tags: "rotating_light,backup"
