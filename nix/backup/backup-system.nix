@@ -68,6 +68,7 @@
       sanoid
       mbuffer
       lzop
+      pv
       openssh
       curl
     ];
