@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: firecrawl-worker
-          image: ghcr.io/firecrawl/firecrawl:2.11.971@sha256:7d1fe75cf17a3b047a957eb96c72d8f49fce2efcbeb8e37954e94af8332fd67b
+          image: ghcr.io/firecrawl/firecrawl:2.11.977@sha256:ce7a298ec079956a71efc425cc9936428558a4b04c3f6c5a65776d7ca7b80f20
           command: ["node", "dist/src/services/queue-worker.js"]
           envFrom:
             - configMapRef:
