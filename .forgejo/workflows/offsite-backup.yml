@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
 jobs:
   offsite-backup:
-    runs-on: [backup-server]
+    runs-on: [offsite-backup]
     env:
       SOURCE: forgejo-runner@server.alexmickelson.guru
       SOURCE_DATA: backup/data
