@@ -10,6 +10,7 @@
     ../modules/k3s.nix
     ../modules/pci-passthrough.nix
     ../modules/forgejo-runner.nix
+    ./zfs-import.nix
   ];
   services.k3s.nodeIp = "100.110.207.108";
   services.alex-forgejo-runner = {
@@ -177,6 +178,8 @@
 
   virtualisation.libvirtd = {
     enable = true;
+    onBoot = "ignore";
+    onShutdown = "shutdown";
     qemu = {
       package = pkgs.qemu_kvm;
       runAsRoot = true;
@@ -207,12 +210,6 @@
   boot.zfs.forceImportRoot = false;
   networking.hostName = "home-server";
   networking.hostId = "eafe9551";
-  boot.zfs.extraPools = [
-    "data-ssd"
-    "backup"
-    "vms-2"
-    "vms-3"
-  ];
   services.sanoid = {
     enable = true;
     templates.production = {
@@ -255,6 +252,9 @@
       useTemplate = [ "vms" ];
     };
     datasets."vms-2" = {
+      useTemplate = [ "vms" ];
+    };
+    datasets."vms-3" = {
       useTemplate = [ "vms" ];
     };
   };
