@@ -1,13 +1,15 @@
 { pkgs, ... }:
 
 {
-  imports = [ ../modules/forgejo-runner.nix ];
+  imports = [
+    ../modules/forgejo-runner.nix
+    ./zfs-import.nix
+  ];
 
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
   boot.supportedFilesystems = [ "zfs" ];
   boot.zfs.forceImportRoot = false;
-  boot.zfs.extraPools = [ "backup" ];
 
   networking.hostName = "backup";
   networking.hostId = "28661dba";
