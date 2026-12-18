@@ -1,4 +1,9 @@
-{ config, pkgs, lib, ... }:
+{
+  config,
+  pkgs,
+  lib,
+  ...
+}:
 let
   cfg = config.services.alex-forgejo-runner;
 in
@@ -58,6 +63,7 @@ in
         nodejs_24
         openssl
         gettext
+        sanoid
       ];
       shell = pkgs.bash;
     };
@@ -70,7 +76,10 @@ in
         commands = [
           {
             command = "/run/current-system/sw/bin/nix-collect-garbage";
-            options = [ "NOPASSWD" "SETENV" ];
+            options = [
+              "NOPASSWD"
+              "SETENV"
+            ];
           }
         ];
       }
@@ -101,7 +110,8 @@ in
       path = [
         pkgs.sudo
         pkgs.coreutils
-      ] ++ cfg.hostPackages;
+      ]
+      ++ cfg.hostPackages;
 
       environment = {
         HOME = "/home/forgejo-runner";
