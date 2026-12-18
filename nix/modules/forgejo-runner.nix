@@ -64,6 +64,9 @@ in
         openssl
         gettext
         sanoid
+        mbuffer
+        lzop
+        pv
       ];
       shell = pkgs.bash;
     };
