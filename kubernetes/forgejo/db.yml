@@ -19,7 +19,7 @@ spec:
       serviceAccountName: forgejo-db
       containers:
         - name: postgres
-          image: postgres:18@sha256:ee424c089b6914364967a22e5a14775073126c4ac9e6b4b2e377d48dfea46f4f
+          image: postgres:18@sha256:5bf055c7e002b432aea71501b03b09c53097f68e4456a87529efb48637fae579
           ports:
             - containerPort: 5432
           env:
