@@ -18,7 +18,7 @@ spec:
     spec:
       containers:
         - name: postgresql
-          image: postgres:17.12-bookworm@sha256:d37cf83f425854e3332fe14def56d7f1562ee512fe7b7888b9754e3b62d32a85
+          image: postgres:17.12-bookworm@sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8
           ports:
             - name: postgresql
               containerPort: 5432
