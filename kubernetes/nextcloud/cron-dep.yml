@@ -22,7 +22,7 @@ spec:
         runAsGroup: 1000
       containers:
         - name: nextcloud
-          image: nextcloud:34@sha256:1c9c5168f00386ed5f80952630e7d5dccffa5e4f4f1005ffca1fc8f43ef2f911
+          image: nextcloud:34@sha256:cd9dc6f4debb32bc81d89448b57b524886025ed58f7903ade185768d7660a559
           command: [ "/cron.sh" ]
           env:
             - name: TZ
