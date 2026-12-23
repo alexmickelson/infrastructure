@@ -20,6 +20,8 @@ data:
   REDIS_URL: "redis://firecrawl-redis:6379"
   REDIS_RATE_LIMIT_URL: "redis://firecrawl-redis:6379"
   PLAYWRIGHT_MICROSERVICE_URL: "http://firecrawl-playwright:3000/scrape"
+  SEARXNG_ENDPOINT: "http://searxng.searxng.svc.cluster.local:8080"
+  SEARXNG_ENGINES: "bing"
   POSTGRES_USER: "firecrawl"
   # nuq-postgres initializes pg_cron in PostgreSQL's default `postgres`
   # database, so NuQ and this setting must use that database.
