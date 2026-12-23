@@ -1,0 +1,111 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opentodo
+  namespace: opentodo
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: opentodo
+  template:
+    metadata:
+      labels:
+        app: opentodo
+        istio.io/dataplane-mode: ambient
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/hostname: home-server
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: data-permissions
+          image: docker.io/library/busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
+          command: ["chown", "-R", "65532:65532", "/data"]
+          securityContext:
+            runAsNonRoot: false
+            runAsUser: 0
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      containers:
+        - name: opentodo
+          image: ghcr.io/opentodoapp/opentodo:1.28.0@sha256:1e29abd76f32826b165c61853f3ae07bf1b19ec1107115a88816758c09e35362
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: OPENTODO_BASE_URL
+              value: "https://todo.alexmickelson.guru"
+            - name: OPENTODO_OIDC_ISSUER
+              value: "https://idp.beefalo-newton.ts.net"
+            - name: OPENTODO_OIDC_DISPLAY_NAME
+              value: "Tailscale"
+            - name: OPENTODO_OIDC_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: opentodo-tsidp
+                  key: client-id
+            - name: OPENTODO_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: opentodo-tsidp
+                  key: client-secret
+            - name: OPENTODO_SETUP_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: opentodo-setup-token
+                  key: setup-token
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          hostPath:
+            path: /data/opentodo
+            type: DirectoryOrCreate
+        - name: tmp
+          emptyDir: {}
