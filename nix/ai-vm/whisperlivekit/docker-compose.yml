@@ -1,0 +1,23 @@
+services:
+  whisperlivekit:
+    image: ghcr.io/quentinfuxa/whisperlivekit:v0.2.29-cu129-diarization-sortformer
+    container_name: whisperlivekit
+    restart: unless-stopped
+    ports:
+      - "100.125.119.91:8000:8000"
+    command:
+      - --model
+      - large-v3-turbo
+    volumes:
+      - ${HOME}/.cache/huggingface:/root/.cache/huggingface
+    environment:
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    devices:
+      - nvidia.com/gpu=all
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/')"]
+      interval: 30s
+      timeout: 5s
+      retries: 6
+      start_period: 120s
