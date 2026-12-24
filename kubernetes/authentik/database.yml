@@ -4,7 +4,7 @@ metadata:
   name: authentik-postgresql
   namespace: authentik
 spec:
-  replicas: 1
+  replicas: 0
   revisionHistoryLimit: 3
   strategy:
     type: Recreate
