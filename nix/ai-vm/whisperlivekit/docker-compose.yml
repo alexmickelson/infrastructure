@@ -6,8 +6,12 @@ services:
     ports:
       - "100.125.119.91:8000:8000"
     command:
+      - --backend
+      - cohere
       - --model
-      - large-v3-turbo
+      - nano
+      - --language
+      - en
     volumes:
       - ${HOME}/.cache/huggingface:/root/.cache/huggingface
     environment:
