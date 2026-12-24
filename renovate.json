@@ -3,6 +3,8 @@
   "minimumReleaseAge": "2 days",
   "minimumReleaseAgeBehaviour": "timestamp-optional",
   "branchPrefix": "renovate-",
+  "prHourlyLimit": 0,
+  "prConcurrentLimit": 0,
   "automerge": true,
   "platformAutomerge": false,
   "ignoreTests": true,
