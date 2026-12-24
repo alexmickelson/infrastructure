@@ -5,7 +5,7 @@ metadata:
   namespace: immich
 spec:
   serviceName: immich-postgres
-  replicas: 0
+  replicas: 1
   selector:
     matchLabels:
       app: immich-postgres
@@ -19,7 +19,7 @@ spec:
       terminationGracePeriodSeconds: 120
       containers:
         - name: postgres
-          image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23
+          image: ghcr.io/immich-app/postgres:16-vectorchord0.4.3-pgvectors0.2.0@sha256:1a078b237c1d9b420b0ee59147386b4aa60d3a07a8e6a402fc84a57e41b043a4
           ports:
             - name: postgres
               containerPort: 5432
@@ -63,7 +63,7 @@ spec:
       volumes:
         - name: database
           hostPath:
-            path: /data/immich/postgres
+            path: /data/immich/postgres-v16
             type: Directory
         - name: shared-memory
           emptyDir:
