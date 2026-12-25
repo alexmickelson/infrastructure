@@ -1,0 +1,82 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: dawarich-postgres
+  namespace: dawarich
+spec:
+  serviceName: dawarich-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dawarich-postgres
+  template:
+    metadata:
+      labels:
+        app: dawarich-postgres
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: home-server
+      terminationGracePeriodSeconds: 120
+      containers:
+        - name: postgres
+          image: postgis/postgis:17-3.5-alpine@sha256:894f570c0cf0664ed5576a8fd5d5bfb8fb1b19d592885b686c3a88c8bd90c41f
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: dawarich-secrets
+                  key: DB_PASSWORD
+            - name: POSTGRES_USER
+              value: postgres
+            - name: POSTGRES_DB
+              value: dawarich
+          readinessProbe:
+            exec:
+              command:
+                - pg_isready
+                - --dbname=dawarich
+                - --username=postgres
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            exec:
+              command:
+                - pg_isready
+                - --dbname=dawarich
+                - --username=postgres
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 6
+          volumeMounts:
+            - name: database
+              mountPath: /var/lib/postgresql/data
+            - name: shared-memory
+              mountPath: /dev/shm
+      volumes:
+        - name: database
+          hostPath:
+            path: /data/dawarich/postgres
+            type: DirectoryOrCreate
+        - name: shared-memory
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dawarich-postgres
+  namespace: dawarich
+spec:
+  selector:
+    app: dawarich-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres

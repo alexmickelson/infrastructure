@@ -1,0 +1,153 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dawarich
+  namespace: dawarich
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: dawarich
+  template:
+    metadata:
+      labels:
+        app: dawarich
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/hostname: home-server
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: data-permissions
+          image: docker.io/library/busybox:1.38.0@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
+          command: ["chown", "-R", "1000:1000", "/data"]
+          securityContext:
+            runAsNonRoot: false
+            runAsUser: 0
+          volumeMounts:
+            - name: public
+              mountPath: /data/public
+            - name: storage
+              mountPath: /data/storage
+            - name: tmp
+              mountPath: /data/tmp
+      containers:
+        - name: dawarich
+          image: freikin/dawarich:1.26.2@sha256:f9415476500c12605c3d0cd619d50feb652896fa9430917d4c08a17ad410732f
+          entrypoint: ["web-entrypoint.sh"]
+          command: ["bin/rails", "server", "-p", "3000", "-b", "::"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: RAILS_ENV
+              value: production
+            - name: SELF_HOSTED
+              value: "true"
+            - name: RAILS_LOG_TO_STDOUT
+              value: "true"
+            - name: TIME_ZONE
+              value: America/Denver
+            - name: APPLICATION_HOSTS
+              value: dawarich.alexmickelson.guru
+            - name: APPLICATION_PROTOCOL
+              value: https
+            - name: REDIS_URL
+              value: redis://dawarich-redis:6379
+            - name: DATABASE_HOST
+              value: dawarich-postgres
+            - name: DATABASE_PORT
+              value: "5432"
+            - name: DATABASE_USERNAME
+              value: postgres
+            - name: DATABASE_NAME
+              value: dawarich
+            - name: DATABASE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: dawarich-secrets
+                  key: DB_PASSWORD
+            - name: SECRET_KEY_BASE
+              valueFrom:
+                secretKeyRef:
+                  name: dawarich-secrets
+                  key: SECRET_KEY_BASE
+            - name: STORE_GEODATA
+              value: "true"
+            - name: SIDEKIQ_EMBEDDED
+              value: "true"
+            - name: WEB_CONCURRENCY
+              value: "0"
+          startupProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /api/v1/health
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 200m
+              memory: 512Mi
+            limits:
+              memory: 4Gi
+          volumeMounts:
+            - name: public
+              mountPath: /var/app/public
+            - name: storage
+              mountPath: /var/app/storage
+            - name: tmp
+              mountPath: /var/app/tmp
+      volumes:
+        - name: public
+          hostPath:
+            path: /data/dawarich/public
+            type: DirectoryOrCreate
+        - name: storage
+          hostPath:
+            path: /data/dawarich/storage
+            type: DirectoryOrCreate
+        - name: tmp
+          hostPath:
+            path: /data/dawarich/tmp
+            type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dawarich
+  namespace: dawarich
+spec:
+  selector:
+    app: dawarich
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
