@@ -24,6 +24,7 @@
         "--kubelet-arg=eviction-soft="
         "--kubelet-arg=eviction-soft-grace-period="
         "--kubelet-arg=eviction-pressure-transition-period=0s"
+        "--kubelet-arg=max-pods=250"
       ];
     };
   };
