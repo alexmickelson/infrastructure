@@ -19,7 +19,7 @@ spec:
       terminationGracePeriodSeconds: 60
       containers:
         - name: db
-          image: flomp/wanderer-db:v0.21.2@sha256:2f8d7f29c2a473dce8e84b1a33ac3a692a21238c39b6757fa0e0162542d85865
+          image: flomp/wanderer-db:v0.21.2-app@sha256:a60f536b79bc654dc855a73d79402c0e525aafee660880deb331697d00bd8581
           ports:
             - name: http
               containerPort: 8090
