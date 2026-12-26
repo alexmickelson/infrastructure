@@ -27,7 +27,7 @@ spec:
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: dawarich-secrets
+                  name: dawarich-secrets-v2
                   key: DB_PASSWORD
             - name: POSTGRES_USER
               value: postgres

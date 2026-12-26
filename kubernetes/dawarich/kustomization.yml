@@ -3,7 +3,6 @@ kind: Kustomization
 
 resources:
   - namespace.yml
-  - secrets.yml
   - postgres.yml
   - redis.yml
   - app.yml

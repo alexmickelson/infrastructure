@@ -81,12 +81,12 @@ spec:
             - name: DATABASE_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: dawarich-secrets
+                  name: dawarich-secrets-v2
                   key: DB_PASSWORD
             - name: SECRET_KEY_BASE
               valueFrom:
                 secretKeyRef:
-                  name: dawarich-secrets
+                  name: dawarich-secrets-v2
                   key: SECRET_KEY_BASE
             - name: STORE_GEODATA
               value: "true"
