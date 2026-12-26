@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: wanderer-search
+  namespace: wanderer
+spec:
+  serviceName: wanderer-search
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wanderer-search
+  template:
+    metadata:
+      labels:
+        app: wanderer-search
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: home-server
+      containers:
+        - name: meilisearch
+          image: getmeili/meilisearch:v1.36.0@sha256:203a0854738be101bfdada825ac3cbf95e5681bc849757b6bc199e4cfae98faa
+          ports:
+            - name: http
+              containerPort: 7700
+          env:
+            - name: MEILI_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: wanderer-secrets
+                  key: MEILI_MASTER_KEY
+            - name: MEILI_NO_ANALYTICS
+              value: "true"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 10
+            failureThreshold: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 6
+          volumeMounts:
+            - name: data
+              mountPath: /meili_data
+      volumes:
+        - name: data
+          hostPath:
+            path: /data/wanderer/meilisearch
+            type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: wanderer-search
+  namespace: wanderer
+spec:
+  selector:
+    app: wanderer-search
+  ports:
+    - name: http
+      port: 7700
+      targetPort: http

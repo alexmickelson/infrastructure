@@ -1,0 +1,82 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: adventurelog-postgres
+  namespace: adventurelog
+spec:
+  serviceName: adventurelog-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: adventurelog-postgres
+  template:
+    metadata:
+      labels:
+        app: adventurelog-postgres
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: home-server
+      terminationGracePeriodSeconds: 120
+      containers:
+        - name: postgres
+          image: postgis/postgis:16-3.5@sha256:94146ac37bc61e2322f88016056c5920729cb8c64c8542ed590af8fc2abdac07
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: adventurelog-secrets
+                  key: POSTGRES_PASSWORD
+            - name: POSTGRES_USER
+              value: adventure
+            - name: POSTGRES_DB
+              value: database
+          readinessProbe:
+            exec:
+              command:
+                - pg_isready
+                - --dbname=database
+                - --username=adventure
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            exec:
+              command:
+                - pg_isready
+                - --dbname=database
+                - --username=adventure
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 6
+          volumeMounts:
+            - name: database
+              mountPath: /var/lib/postgresql/data
+            - name: shared-memory
+              mountPath: /dev/shm
+      volumes:
+        - name: database
+          hostPath:
+            path: /data/adventurelog/postgres
+            type: DirectoryOrCreate
+        - name: shared-memory
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: adventurelog-postgres
+  namespace: adventurelog
+spec:
+  selector:
+    app: adventurelog-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres

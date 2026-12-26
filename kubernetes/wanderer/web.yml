@@ -1,0 +1,100 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: wanderer-web
+  namespace: wanderer
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: wanderer-web
+  template:
+    metadata:
+      labels:
+        app: wanderer-web
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/hostname: home-server
+      containers:
+        - name: web
+          image: flomp/wanderer-web:v0.21.2@sha256:849f63732d3e751f077c1567bda77aebc68c8b5691271cb418e10efbcf2f364f
+          ports:
+            - name: http
+              containerPort: 3000
+          env:
+            - name: MEILI_URL
+              value: http://wanderer-search:7700
+            - name: MEILI_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: wanderer-secrets
+                  key: MEILI_MASTER_KEY
+            - name: ORIGIN
+              value: https://wanderer.alexmickelson.guru
+            - name: POCKETBASE_PROXY_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: wanderer-secrets
+                  key: POCKETBASE_PROXY_SECRET
+            - name: PUBLIC_POCKETBASE_URL
+              value: http://wanderer-db:8090
+            - name: PUBLIC_DISABLE_SIGNUP
+              value: "false"
+            - name: UPLOAD_FOLDER
+              value: /app/uploads
+            - name: BODY_SIZE_LIMIT
+              value: 2G
+            - name: OVERPASS_API_URL
+              value: https://overpass-api.de
+            - name: VALHALLA_URL
+              value: https://valhalla1.openstreetmap.de
+            - name: NOMINATIM_URL
+              value: https://nominatim.openstreetmap.org
+            - name: PUBLIC_MAP_MAX_POLYLINES
+              value: "100"
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 10
+            failureThreshold: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          volumeMounts:
+            - name: uploads
+              mountPath: /app/uploads
+      volumes:
+        - name: uploads
+          hostPath:
+            path: /data/wanderer/uploads
+            type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: wanderer-web
+  namespace: wanderer
+spec:
+  selector:
+    app: wanderer-web
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http

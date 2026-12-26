@@ -1,0 +1,88 @@
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: wanderer-db
+  namespace: wanderer
+spec:
+  serviceName: wanderer-db
+  replicas: 1
+  selector:
+    matchLabels:
+      app: wanderer-db
+  template:
+    metadata:
+      labels:
+        app: wanderer-db
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: home-server
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: db
+          image: flomp/wanderer-db:v0.21.2@sha256:2f8d7f29c2a473dce8e84b1a33ac3a692a21238c39b6757fa0e0162542d85865
+          ports:
+            - name: http
+              containerPort: 8090
+          env:
+            - name: MEILI_URL
+              value: http://wanderer-search:7700
+            - name: MEILI_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: wanderer-secrets
+                  key: MEILI_MASTER_KEY
+            - name: POCKETBASE_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: wanderer-secrets
+                  key: POCKETBASE_ENCRYPTION_KEY
+            - name: POCKETBASE_PROXY_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: wanderer-secrets
+                  key: POCKETBASE_PROXY_SECRET
+            - name: ORIGIN
+              value: https://wanderer.alexmickelson.guru
+            - name: VALHALLA_URL
+              value: https://valhalla1.openstreetmap.de
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 10
+            failureThreshold: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 6
+          volumeMounts:
+            - name: pb-data
+              mountPath: /pb_data
+            - name: plugins
+              mountPath: /data/plugins
+      volumes:
+        - name: pb-data
+          hostPath:
+            path: /data/wanderer/pb_data
+            type: DirectoryOrCreate
+        - name: plugins
+          hostPath:
+            path: /data/wanderer/plugins
+            type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: wanderer-db
+  namespace: wanderer
+spec:
+  selector:
+    app: wanderer-db
+  ports:
+    - name: http
+      port: 8090
+      targetPort: http

@@ -1,0 +1,102 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: adventurelog
+  namespace: adventurelog
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: adventurelog
+  template:
+    metadata:
+      labels:
+        app: adventurelog
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/hostname: home-server
+      terminationGracePeriodSeconds: 70
+      containers:
+        - name: adventurelog
+          image: ghcr.io/seanmorley15/adventurelog:v0.14.0@sha256:9b375cba3ba49cca2d020c0b0b6932a3153d8e3dbc08075c1c9384bfd4797807
+          ports:
+            - name: http
+              containerPort: 80
+          env:
+            - name: SITE_URL
+              value: https://adventurelog.alexmickelson.guru
+            - name: PGHOST
+              value: adventurelog-postgres
+            - name: POSTGRES_DB
+              value: database
+            - name: POSTGRES_USER
+              value: adventure
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: adventurelog-secrets
+                  key: POSTGRES_PASSWORD
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: adventurelog-secrets
+                  key: SECRET_KEY
+            - name: DJANGO_ADMIN_USERNAME
+              value: admin
+            - name: DJANGO_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: adventurelog-secrets
+                  key: DJANGO_ADMIN_PASSWORD
+            - name: DJANGO_ADMIN_EMAIL
+              value: admin@alexmickelson.guru
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 512Mi
+            limits:
+              memory: 2Gi
+          volumeMounts:
+            - name: media
+              mountPath: /code/media
+      volumes:
+        - name: media
+          hostPath:
+            path: /data/adventurelog/media
+            type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: adventurelog
+  namespace: adventurelog
+spec:
+  selector:
+    app: adventurelog
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
