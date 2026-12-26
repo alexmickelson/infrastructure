@@ -105,6 +105,7 @@ in
     pi-coding-agent
     kdePackages.kcalc
     keymapp
+    handy
   ];
 
   programs.direnv = {
