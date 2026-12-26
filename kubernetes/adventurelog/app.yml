@@ -55,6 +55,8 @@ spec:
                   key: DJANGO_ADMIN_PASSWORD
             - name: DJANGO_ADMIN_EMAIL
               value: admin@alexmickelson.guru
+            - name: SOCIALACCOUNT_ALLOW_SIGNUP
+              value: "true"
           startupProbe:
             httpGet:
               path: /health
