@@ -46,8 +46,8 @@ spec:
       containers:
         - name: dawarich
           image: freikin/dawarich:1.26.2@sha256:f9415476500c12605c3d0cd619d50feb652896fa9430917d4c08a17ad410732f
-          entrypoint: ["web-entrypoint.sh"]
-          command: ["bin/rails", "server", "-p", "3000", "-b", "::"]
+          command: ["web-entrypoint.sh"]
+          args: ["bin/rails", "server", "-p", "3000", "-b", "::"]
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
