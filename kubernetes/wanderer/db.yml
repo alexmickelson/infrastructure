@@ -43,6 +43,8 @@ spec:
                   key: POCKETBASE_PROXY_SECRET
             - name: ORIGIN
               value: https://wanderer.alexmickelson.guru
+            - name: OIDC_TRUST_EMAIL
+              value: "true"
             - name: VALHALLA_URL
               value: https://valhalla1.openstreetmap.de
           readinessProbe:
