@@ -67,7 +67,7 @@ spec:
             - name: APPLICATION_HOSTS
               value: dawarich.alexmickelson.guru
             - name: APPLICATION_PROTOCOL
-              value: https
+              value: http
             - name: REDIS_URL
               value: redis://dawarich-redis:6379
             - name: DATABASE_HOST
