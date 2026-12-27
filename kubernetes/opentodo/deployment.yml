@@ -41,7 +41,7 @@ spec:
               mountPath: /data
       containers:
         - name: opentodo
-          image: ghcr.io/opentodoapp/opentodo:1.29.0@sha256:9babf04661cee6382b7836eff9ade470ca57e3852a4d17c028e450698d776420
+          image: ghcr.io/opentodoapp/opentodo:1.31.0@sha256:8c3cadaeaf7105a11ff852a71d9c1dcbc4e2fd74391882662372cdaf3377f455
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
