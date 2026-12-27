@@ -18,7 +18,7 @@ spec:
         kubernetes.io/hostname: home-server
       containers:
         - name: meilisearch
-          image: getmeili/meilisearch:v1.36.0@sha256:203a0854738be101bfdada825ac3cbf95e5681bc849757b6bc199e4cfae98faa
+          image: getmeili/meilisearch:v1.60.2@sha256:b157ba34b1b66bd0a9bfe88a67b50bcd75048a33eea23d5b3a421b42de9fcc64
           ports:
             - name: http
               containerPort: 7700
