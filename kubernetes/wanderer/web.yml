@@ -4,7 +4,7 @@ metadata:
   name: wanderer-web
   namespace: wanderer
 spec:
-  replicas: 0
+  replicas: 1
   revisionHistoryLimit: 3
   strategy:
     type: Recreate
