@@ -5,7 +5,7 @@ metadata:
   namespace: wanderer
 spec:
   serviceName: wanderer-search
-  replicas: 1
+  replicas: 0
   selector:
     matchLabels:
       app: wanderer-search
