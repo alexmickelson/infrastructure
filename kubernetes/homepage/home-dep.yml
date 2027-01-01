@@ -29,17 +29,61 @@ spec:
           ports:
             - containerPort: 3000
               name: http
+          envFrom:
+            - secretRef:
+                name: homepage
           env:
+            - name: MY_POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
             - name: HOMEPAGE_ALLOWED_HOSTS
-              value: "server.alexmickelson.guru:3001,home.alexmickelson.guru,gateway.alexmickelson.guru"
+              value: "$(MY_POD_IP):3000,home.alexmickelson.guru,gateway.alexmickelson.guru"
+          readinessProbe:
+            httpGet:
+              path: /api/healthcheck
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /api/healthcheck
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 15
           volumeMounts:
-            - name: host-configs
-              mountPath: /app/config/
+            - name: config
+              mountPath: /app/config/services.yaml
+              subPath: services.yaml
+            - name: config
+              mountPath: /app/config/bookmarks.yaml
+              subPath: bookmarks.yaml
+            - name: config
+              mountPath: /app/config/settings.yaml
+              subPath: settings.yaml
+            - name: config
+              mountPath: /app/config/widgets.yaml
+              subPath: widgets.yaml
+            - name: config
+              mountPath: /app/config/kubernetes.yaml
+              subPath: kubernetes.yaml
+            - name: config
+              mountPath: /app/config/docker.yaml
+              subPath: docker.yaml
+            - name: config
+              mountPath: /app/config/custom.css
+              subPath: custom.css
+            - name: config
+              mountPath: /app/config/custom.js
+              subPath: custom.js
+            - name: logs
+              mountPath: /app/config/logs
       volumes:
-        - name: host-configs
-          hostPath:
-            path: /data/homepage
-            type: DirectoryOrCreate
+        - name: config
+          configMap:
+            name: homepage
+        - name: logs
+          emptyDir: {}
 ---
 apiVersion: v1
 kind: Service
