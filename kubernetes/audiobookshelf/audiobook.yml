@@ -120,6 +120,14 @@ kind: HTTPRoute
 metadata:
   name: audiobookshelf-http-route
   namespace: audiobookshelf
+  annotations:
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/group: Media
+    gethomepage.dev/name: AudioBookShelf
+    gethomepage.dev/icon: audiobookshelf.png
+    gethomepage.dev/widget.type: audiobookshelf
+    gethomepage.dev/widget.url: https://audiobook.alexmickelson.guru
+    gethomepage.dev/widget.key: "{{HOMEPAGE_VAR_AUDIOBOOKSHELF_KEY}}"
 spec:
   parentRefs:
     - name: envoy-gateway

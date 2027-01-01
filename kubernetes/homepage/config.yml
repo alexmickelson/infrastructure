@@ -6,26 +6,6 @@ metadata:
 data:
   services.yaml: |
     - My First Group:
-      - AudioBookShelf:
-          href: https://audiobook.alexmickelson.guru
-          icon: audiobookshelf.png
-          widget:
-            type: audiobookshelf
-            url: https://audiobook.alexmickelson.guru
-            key: "{{HOMEPAGE_VAR_AUDIOBOOKSHELF_KEY}}"
-      - Jellyfin:
-          icon: jellyfin.png
-          href: https://jellyfin.alexmickelson.guru
-          container: jellyfin
-      - Immich:
-          icon: immich.png
-          href: https://photos.alexmickelson.guru
-          widget:
-            type: immich
-            url: https://photos.alexmickelson.guru
-            key: "{{HOMEPAGE_VAR_IMMICH_KEY}}"
-            version: 2
-            field: ["photos", "videos", "storage"]
       - Home Assistant:
           icon: home-assistant.png
           href: https://ha.alexmickelson.guru
@@ -123,7 +103,9 @@ data:
         cpu: true
         memory: true
         disk: /
-  kubernetes.yaml: ""
+  kubernetes.yaml: |
+    mode: cluster
+    gateway: true
   docker.yaml: ""
   custom.css: ""
   custom.js: ""

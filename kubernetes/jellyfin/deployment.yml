@@ -127,6 +127,11 @@ kind: HTTPRoute
 metadata:
   name: jellyfin-pangolin-route
   namespace: jellyfin
+  annotations:
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/group: Media
+    gethomepage.dev/name: Jellyfin
+    gethomepage.dev/icon: jellyfin.png
 spec:
   parentRefs:
     - name: pangolin-gateway
