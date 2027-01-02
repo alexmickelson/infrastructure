@@ -56,6 +56,12 @@ spec:
               key: uri
           httpRoute:
             enabled: true
+            annotations:
+              gethomepage.dev/enabled: "true"
+              gethomepage.dev/group: Infrastructure
+              gethomepage.dev/name: Kritika
+              gethomepage.dev/icon: mdi-comment-check-outline
+              gethomepage.dev/pod-selector: app.kubernetes.io/name=kritika
             parentRefs:
               - group: gateway.networking.k8s.io
                 kind: Gateway
