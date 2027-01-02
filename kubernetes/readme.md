@@ -26,7 +26,7 @@ helm upgrade \
 ```
 
 
-Currently clouflare domains cannot be CNAME'd to tailscale domains:
+Currently cloudflare domains cannot be CNAME'd to tailscale domains:
 - <https://github.com/tailscale/tailscale/issues/7650>
 - related, different IP addresses: <https://tailscale.com/blog/choose-your-ip#natural-solutions>
 
@@ -60,7 +60,7 @@ helm upgrade --install ingress-nginx ingress-nginx/ingress-nginx \
   --set controller.metrics.enabled=false \
   --set controller.ingressClassResource.default=true
 ```
-<!-- https://github.com/kubernetes/ingress-nginx/issues/12618 for why anotation risk needs to be critical-->
+<!-- https://github.com/kubernetes/ingress-nginx/issues/12618 for why annotation risk needs to be critical-->
 
 
 
