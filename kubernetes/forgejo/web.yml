@@ -57,6 +57,8 @@ spec:
               value: "22"
             - name: FORGEJO__webhook__ALLOWED_HOST_LIST
               value: "external,argocd.alexmickelson.guru,hermes.beefalo-newton.ts.net,kritika.alexmickelson.guru"
+            - name: FORGEJO__authorized_integration__ALLOWED_DOMAINS
+              value: "kritika.alexmickelson.guru"
             - name: FORGEJO__service__ENABLE_BASIC_AUTHENTICATION
               value: "false"
             - name: FORGEJO__service__DISABLE_REGISTRATION
