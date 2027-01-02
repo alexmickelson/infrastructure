@@ -122,6 +122,89 @@ data:
         conditions:
           - "[STATUS] >= 200"
           - "[STATUS] < 400"
+      - name: AdventureLog
+        group: Public services
+        url: https://adventurelog.alexmickelson.guru
+        interval: 60s
+        conditions:
+          - "[STATUS] >= 200"
+          - "[STATUS] < 400"
+      - name: Authentik
+        group: Public services
+        url: https://auth.alexmickelson.guru
+        interval: 60s
+        conditions:
+          - "[STATUS] >= 200"
+          - "[STATUS] < 400"
+      - name: Cobblemon
+        group: Public services
+        url: https://cobblemon.alexmickelson.guru
+        interval: 60s
+        conditions:
+          - "[STATUS] >= 200"
+          - "[STATUS] < 400"
+      - name: Dawarich
+        group: Public services
+        url: https://dawarich.alexmickelson.guru
+        interval: 60s
+        conditions:
+          - "[STATUS] >= 200"
+          - "[STATUS] < 400"
+      - name: Gatus
+        group: Public services
+        url: https://uptime.alexmickelson.guru
+        interval: 60s
+        conditions:
+          - "[STATUS] >= 200"
+          - "[STATUS] < 400"
+      - name: Homepage Links
+        group: Public services
+        url: https://syd.alexmickelson.guru
+        interval: 60s
+        conditions:
+          - "[STATUS] >= 200"
+          - "[STATUS] < 400"
+      - name: Kritika
+        group: Public services
+        url: https://kritika.alexmickelson.guru
+        interval: 60s
+        conditions:
+          - "[STATUS] >= 200"
+          - "[STATUS] < 400"
+      - name: Music Downloader
+        group: Public services
+        url: https://musicdl-pub.alexmickelson.guru
+        interval: 60s
+        conditions:
+          - "[STATUS] == 401"
+      - name: OpenTodo
+        group: Public services
+        url: https://todo.alexmickelson.guru
+        interval: 60s
+        conditions:
+          - "[STATUS] >= 200"
+          - "[STATUS] < 400"
+      - name: t3
+        group: Public services
+        url: https://t3.alexmickelson.guru
+        interval: 60s
+        conditions:
+          - "[STATUS] >= 200"
+          - "[STATUS] < 400"
+      - name: VictoriaMetrics
+        group: Public services
+        url: https://vmetrics.alexmickelson.guru
+        interval: 60s
+        conditions:
+          - "[STATUS] >= 200"
+          - "[STATUS] < 400"
+      - name: Wanderer
+        group: Public services
+        url: https://wanderer.alexmickelson.guru
+        interval: 60s
+        conditions:
+          - "[STATUS] >= 200"
+          - "[STATUS] < 400"
       - name: Audiobookshelf (Tailnet)
         group: Private services
         url: https://audiobook.beefalo-newton.ts.net
