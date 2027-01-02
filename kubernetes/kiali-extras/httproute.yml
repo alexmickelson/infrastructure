@@ -7,7 +7,7 @@ metadata:
     gethomepage.dev/enabled: "true"
     gethomepage.dev/group: Links
     gethomepage.dev/name: Kiali
-    gethomepage.dev/icon: kiali.png
+    gethomepage.dev/icon: mdi-hexagon-multiple
     gethomepage.dev/pod-selector: app=kiali
 spec:
   parentRefs:
