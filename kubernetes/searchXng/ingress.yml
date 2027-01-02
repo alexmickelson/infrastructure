@@ -5,6 +5,11 @@ metadata:
   namespace: searxng
   annotations:
     cert-manager.io/cluster-issuer: cloudflare-issuer
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/group: Other
+    gethomepage.dev/name: SearXNG
+    gethomepage.dev/icon: searxng.png
+    gethomepage.dev/pod-selector: app=searxng
 spec:
   ingressClassName: nginx
   tls:
