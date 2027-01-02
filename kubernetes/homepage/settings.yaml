@@ -11,3 +11,14 @@ quicklaunch:
   provider: custom
   url: https://openwebui.beefalo-newton.ts.net/?q=
   target: _blank
+layout:
+  Media:
+    style: row
+  Monitoring:
+    style: row
+  My First Group:
+    style: row
+  LINKS:
+    style: row
+  OTHER:
+    style: row
