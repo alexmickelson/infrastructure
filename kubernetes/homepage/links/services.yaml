@@ -1,0 +1,28 @@
+- Links:
+  - AudioBookShelf:
+      icon: audiobookshelf.png
+      href: https://audiobook.alexmickelson.guru
+  - Immich:
+      icon: immich.png
+      href: https://photos.alexmickelson.guru
+  - Jellyfin:
+      icon: jellyfin.png
+      href: https://jelly-pub.alexmickelson.guru
+  - Home Assistant:
+      icon: home-assistant.png
+      href: https://ha.alexmickelson.guru
+  - Music Assistant:
+      icon: music-assistant.png
+      href: https://sound.alexmickelson.guru
+  - Music Downloader:
+      icon: mdi-music-note-plus
+      href: http://musicdownloader-musicdownloader.beefalo-newton.ts.net:3000/
+  - OpenTodo:
+      icon: mdi-checkbox-marked-circle-outline
+      href: https://todo.alexmickelson.guru
+  - Printing:
+      icon: mdi-printer
+      href: http://server.alexmickelson.guru:8000
+  - Alex's homepage:
+      icon: mdi-home
+      href: https://home.alexmickelson.guru
