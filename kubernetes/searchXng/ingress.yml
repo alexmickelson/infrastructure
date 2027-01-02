@@ -6,7 +6,7 @@ metadata:
   annotations:
     cert-manager.io/cluster-issuer: cloudflare-issuer
     gethomepage.dev/enabled: "true"
-    gethomepage.dev/group: Other
+    gethomepage.dev/group: Links
     gethomepage.dev/name: SearXNG
     gethomepage.dev/icon: searxng.png
     gethomepage.dev/pod-selector: app=searxng

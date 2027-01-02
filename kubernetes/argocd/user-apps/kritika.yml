@@ -58,7 +58,7 @@ spec:
             enabled: true
             annotations:
               gethomepage.dev/enabled: "true"
-              gethomepage.dev/group: Infrastructure
+              gethomepage.dev/group: Links
               gethomepage.dev/name: Kritika
               gethomepage.dev/icon: mdi-comment-check-outline
               gethomepage.dev/pod-selector: app.kubernetes.io/name=kritika
