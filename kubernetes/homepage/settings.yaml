@@ -13,12 +13,10 @@ quicklaunch:
   target: _blank
 layout:
   Media:
-    style: row
-  Monitoring:
-    style: row
-  My First Group:
-    style: row
-  LINKS:
-    style: row
-  OTHER:
-    style: row
+    icon: mdi-play-circle
+  Infrastructure:
+    icon: mdi-server
+  Links:
+    icon: mdi-link-variant
+  Other:
+    icon: mdi-dots-grid

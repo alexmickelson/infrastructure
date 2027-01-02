@@ -5,7 +5,7 @@ metadata:
   namespace: monitoring
   annotations:
     gethomepage.dev/enabled: "true"
-    gethomepage.dev/group: Monitoring
+    gethomepage.dev/group: Infrastructure
     gethomepage.dev/name: Gatus
     gethomepage.dev/icon: gatus.png
     gethomepage.dev/widget.type: gatus

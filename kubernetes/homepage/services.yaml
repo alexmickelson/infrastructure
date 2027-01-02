@@ -1,8 +1,28 @@
-- My First Group:
+- Media:
+  - Minecraft:
+      icon: minecraft.png
+      widget:
+        type: minecraft
+        url: udp://minecraft.bison-python.ts.net:25565
+  - Music Downloader:
+      icon: mdi-music-note-plus
+      href: http://musicdownloader-musicdownloader.beefalo-newton.ts.net:3000/
+      description: download music from youtube and import to jellyfin
+- Infrastructure:
   - Home Assistant:
       icon: home-assistant.png
       href: https://ha.alexmickelson.guru
-- LINKS:
+  - NextCloud:
+      icon: nextcloud.png
+      href: https://next.alexmickelson.guru
+      description: File storage
+  - Music Assistant:
+      href: https://sound.alexmickelson.guru
+      description: Wifi Audio
+  - Tailscale:
+      href: https://tailscale.com/admin
+      description: Tailscale Dashboard
+- Links:
   - Discord:
       icon: discord.png
       href: https://discord.com/channels/1131052565283479572/1131052565283479576
@@ -15,22 +35,11 @@
       icon: youtube.png
       href: https://youtube.com
       description: Watch Videos
-  - NextCloud:
-      icon: nextcloud.png
-      href: https://next.alexmickelson.guru
-      description: File storage
-  - Music Assistant:
-      href: https://sound.alexmickelson.guru
-      description: Wifi Audio
-  - Tailscale:
-      href: https://tailscale.com/admin
-      description: Tailscale Dashboard
-- OTHER:
-  - Minecraft:
-      icon: minecraft.png
-      widget:
-        type: minecraft
-        url: udp://minecraft.bison-python.ts.net:25565
+  - Open WebUI AI:
+      icon: open-webui-light.png
+      href: https://openwebui.beefalo-newton.ts.net
+      description: AI Chat
+- Other:
   - Notes:
       href: https://notes.bison-python.ts.net/
       description: SilverBullet
@@ -43,15 +52,7 @@
   - AnimeKai:
       href: https://animekai.to/home
       description: Anime
-  - Open WebUI AI:
-      icon: open-webui-light.png
-      href: https://openwebui.beefalo-newton.ts.net
-      description: AI Chat
   - Printing:
       icon: mdi-printer
       href: http://server.alexmickelson.guru:8000
       description: print to basement printer
-  - Music Downloader:
-      icon: mdi-music-note-plus
-      href: http://musicdownloader-musicdownloader.beefalo-newton.ts.net:3000/
-      description: download music from youtube and import to jellyfin
