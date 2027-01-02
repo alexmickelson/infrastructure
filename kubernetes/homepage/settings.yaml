@@ -12,11 +12,7 @@ quicklaunch:
   url: https://openwebui.beefalo-newton.ts.net/?q=
   target: _blank
 layout:
-  Media:
-    icon: mdi-play-circle
-  Infrastructure:
-    icon: mdi-server
-  Links:
-    icon: mdi-link-variant
-  Other:
-    icon: mdi-dots-grid
+  Media: {}
+  Infrastructure: {}
+  Links: {}
+  Other: {}
