@@ -39,7 +39,7 @@ spec:
                   env: LOCAL_LLM_API_KEY
                 concurrency: 1
             review:
-              model: local/qwen3.8-27b-128k
+              model: local/muse-glimmer-1.5-30b
             egress:
               allow:
                 - 100.125.119.91
