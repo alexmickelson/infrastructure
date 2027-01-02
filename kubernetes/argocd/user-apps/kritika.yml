@@ -64,17 +64,7 @@ spec:
             hostnames:
               - kritika.alexmickelson.guru
           networkPolicy:
-            type: default
-            postgres:
-              podSelector:
-                app: kritika-postgres
-            extraEgress:
-              - to:
-                  - ipBlock:
-                      cidr: 100.125.119.91/32
-                ports:
-                  - port: 9292
-                    protocol: TCP
+            enabled: false
           runner:
             podTemplate:
               spec:
