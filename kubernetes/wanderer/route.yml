@@ -36,7 +36,7 @@ spec:
             type: PathPrefix
             value: /_/
         - path:
-            type: PathExact
+            type: Exact
             value: /_
         - path:
             type: PathPrefix
