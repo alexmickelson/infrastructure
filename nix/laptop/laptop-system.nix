@@ -23,6 +23,7 @@
 
   networking.hostName = "laptop";
   networking.networkmanager.enable = true;
+  services.resolved.enable = true;
 
   services.xserver.xkb = {
     layout = "us";
