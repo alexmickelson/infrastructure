@@ -1,0 +1,99 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kritika
+  namespace: argocd
+spec:
+  project: default
+  sources:
+    - repoURL: ghcr.io/home-operations/charts
+      chart: kritika
+      targetRevision: 0.1.0
+      helm:
+        releaseName: kritika
+        values: |
+          config:
+            webUrl: https://kritika.alexmickelson.guru
+            auth:
+              admin:
+                password:
+                  env: ADMIN_PASSWORD
+            forgejo:
+              homelab:
+                host: git.alexmickelson.guru
+                accounts:
+                  - alex
+                audience:
+                  env: FORGEJO_AUDIENCE
+                runnerAudience:
+                  env: FORGEJO_RUNNER_AUDIENCE
+                privateKey:
+                  env: FORGEJO_PRIVATE_KEY
+                webhookSecret:
+                  env: FORGEJO_WEBHOOK_SECRET
+            providers:
+              local:
+                type: openai
+                baseUrl: http://100.125.119.91:9292/v1
+                apiKey:
+                  env: LOCAL_LLM_API_KEY
+                concurrency: 1
+            review:
+              model: local/qwen3.8-27b-128k
+            egress:
+              allow:
+                - 100.125.119.91
+          envFrom:
+            - secretRef:
+                name: kritika-credentials
+          database:
+            owner:
+              existingSecret: kritika-postgres-credentials
+              key: uri
+            app:
+              existingSecret: kritika-postgres-app
+              key: uri
+          httpRoute:
+            enabled: true
+            parentRefs:
+              - group: gateway.networking.k8s.io
+                kind: Gateway
+                name: main-gateway
+                namespace: istio-ingress
+                sectionName: https
+            hostnames:
+              - kritika.alexmickelson.guru
+          networkPolicy:
+            type: default
+            postgres:
+              podSelector:
+                app: kritika-postgres
+            extraEgress:
+              - to:
+                  - ipBlock:
+                      cidr: 100.125.119.91/32
+                ports:
+                  - port: 9292
+                    protocol: TCP
+          runner:
+            podTemplate:
+              spec:
+                resources:
+                  requests:
+                    cpu: 100m
+                    memory: 256Mi
+                  limits:
+                    memory: 2Gi
+    - repoURL: https://git.alexmickelson.guru/alex/infrastructure.git
+      targetRevision: HEAD
+      path: kubernetes/kritika
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kritika
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+    automated:
+      prune: true
+      selfHeal: true

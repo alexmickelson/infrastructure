@@ -1,0 +1,105 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kritika-postgres-initdb
+  namespace: kritika
+data:
+  init.sql: |
+    \getenv owner_password KRITIKA_OWNER_PASSWORD
+    \getenv app_password KRITIKA_APP_PASSWORD
+    CREATE ROLE kritika LOGIN PASSWORD :'owner_password';
+    CREATE ROLE kritika_app LOGIN PASSWORD :'app_password';
+    CREATE DATABASE kritika OWNER kritika;
+    \connect kritika
+    CREATE EXTENSION vector;
+    CREATE EXTENSION vchord CASCADE;
+    GRANT CONNECT ON DATABASE kritika TO kritika_app;
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kritika-postgres
+  namespace: kritika
+spec:
+  selector:
+    app: kritika-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: kritika-postgres
+  namespace: kritika
+spec:
+  serviceName: kritika-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kritika-postgres
+  template:
+    metadata:
+      labels:
+        app: kritika-postgres
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: home-server
+      terminationGracePeriodSeconds: 120
+      containers:
+        - name: postgres
+          image: ghcr.io/tensorchord/vchord-postgres:pg18-v1.1.1@sha256:700ff05ebdc7e4afd4dd8442e0684293046c3833677fec326550000a04cf8a91
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: kritika-postgres-superuser
+                  key: POSTGRES_PASSWORD
+            - name: KRITIKA_OWNER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: kritika-postgres-roles
+                  key: OWNER_PASSWORD
+            - name: KRITIKA_APP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: kritika-postgres-roles
+                  key: APP_PASSWORD
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "--dbname=kritika", "--username=kritika"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "--dbname=kritika", "--username=kritika"]
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 6
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/18/docker
+            - name: initdb
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+            - name: shared-memory
+              mountPath: /dev/shm
+      volumes:
+        - name: data
+          hostPath:
+            path: /data/kritika/postgres
+            type: DirectoryOrCreate
+        - name: initdb
+          configMap:
+            name: kritika-postgres-initdb
+        - name: shared-memory
+          emptyDir:
+            medium: Memory
+            sizeLimit: 1Gi
