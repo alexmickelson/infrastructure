@@ -1,9 +1,7 @@
 - Media:
   - Minecraft:
       icon: minecraft.png
-      widget:
-        type: minecraft
-        url: udp://minecraft.bison-python.ts.net:25565
+      href: https://minecraft.bison-python.ts.net
 - Infrastructure:
   - Home Assistant:
       icon: home-assistant.png

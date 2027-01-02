@@ -8,6 +8,7 @@ metadata:
     gethomepage.dev/group: Links
     gethomepage.dev/name: Kiali
     gethomepage.dev/icon: kiali.png
+    gethomepage.dev/pod-selector: app=kiali
 spec:
   parentRefs:
     - group: gateway.networking.k8s.io

@@ -106,6 +106,7 @@ metadata:
     gethomepage.dev/group: Links
     gethomepage.dev/name: NextCloud
     gethomepage.dev/icon: nextcloud.png
+    gethomepage.dev/pod-selector: app=nextcloud-web
 spec:
   parentRefs:
     - name: envoy-gateway

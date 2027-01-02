@@ -8,6 +8,7 @@ metadata:
     gethomepage.dev/group: Links
     gethomepage.dev/name: Wanderer
     gethomepage.dev/icon: wanderer.png
+    gethomepage.dev/pod-selector: app=wanderer-web
 spec:
   parentRefs:
     - group: gateway.networking.k8s.io

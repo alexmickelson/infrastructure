@@ -8,6 +8,7 @@ metadata:
     gethomepage.dev/group: Links
     gethomepage.dev/name: OpenTodo
     gethomepage.dev/icon: opentodo.png
+    gethomepage.dev/pod-selector: app=opentodo
 spec:
   parentRefs:
     - group: gateway.networking.k8s.io

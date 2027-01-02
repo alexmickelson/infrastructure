@@ -8,6 +8,7 @@ metadata:
     gethomepage.dev/group: Links
     gethomepage.dev/name: ArgoCD
     gethomepage.dev/icon: argocd.png
+    gethomepage.dev/pod-selector: app.kubernetes.io/name=argocd-server
 spec:
   parentRefs:
     - group: gateway.networking.k8s.io

@@ -8,6 +8,7 @@ metadata:
     gethomepage.dev/group: Links
     gethomepage.dev/name: Dawarich
     gethomepage.dev/icon: dawarich.png
+    gethomepage.dev/pod-selector: app=dawarich
 spec:
   parentRefs:
     - group: gateway.networking.k8s.io

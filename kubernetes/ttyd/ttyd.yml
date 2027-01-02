@@ -72,6 +72,7 @@ metadata:
     gethomepage.dev/group: Links
     gethomepage.dev/name: Shell
     gethomepage.dev/icon: mdi-console
+    gethomepage.dev/pod-selector: app=ttyd
 spec:
   parentRefs:
     - name: pangolin-gateway

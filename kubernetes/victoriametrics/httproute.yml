@@ -8,6 +8,7 @@ metadata:
     gethomepage.dev/group: Links
     gethomepage.dev/name: VictoriaMetrics
     gethomepage.dev/icon: mdi-chart-line
+    gethomepage.dev/pod-selector: app=vmsingle
 spec:
   parentRefs:
     - group: gateway.networking.k8s.io

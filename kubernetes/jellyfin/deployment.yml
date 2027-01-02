@@ -132,6 +132,7 @@ metadata:
     gethomepage.dev/group: Media
     gethomepage.dev/name: Jellyfin
     gethomepage.dev/icon: jellyfin.png
+    gethomepage.dev/pod-selector: app=jellyfin
 spec:
   parentRefs:
     - name: pangolin-gateway

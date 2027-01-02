@@ -8,6 +8,7 @@ metadata:
     gethomepage.dev/group: Links
     gethomepage.dev/name: Prometheus
     gethomepage.dev/icon: prometheus.png
+    gethomepage.dev/pod-selector: app=prometheus
 spec:
   parentRefs:
     - group: gateway.networking.k8s.io

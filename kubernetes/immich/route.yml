@@ -8,6 +8,7 @@ metadata:
     gethomepage.dev/group: Media
     gethomepage.dev/name: Immich
     gethomepage.dev/icon: immich.png
+    gethomepage.dev/pod-selector: app=immich-server
     gethomepage.dev/widget.type: immich
     gethomepage.dev/widget.url: https://photos.alexmickelson.guru
     gethomepage.dev/widget.key: "{{HOMEPAGE_VAR_IMMICH_KEY}}"

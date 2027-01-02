@@ -54,6 +54,7 @@ metadata:
     gethomepage.dev/group: Links
     gethomepage.dev/name: Forgejo
     gethomepage.dev/icon: forgejo.png
+    gethomepage.dev/pod-selector: app=forgejo-web
 spec:
   parentRefs:
     - name: pangolin-gateway

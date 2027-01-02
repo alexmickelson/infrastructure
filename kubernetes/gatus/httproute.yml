@@ -10,6 +10,7 @@ metadata:
     gethomepage.dev/icon: gatus.png
     gethomepage.dev/widget.type: gatus
     gethomepage.dev/widget.url: https://uptime.alexmickelson.guru
+    gethomepage.dev/pod-selector: app.kubernetes.io/name=gatus
 spec:
   parentRefs:
     - group: gateway.networking.k8s.io

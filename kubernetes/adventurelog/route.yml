@@ -8,6 +8,7 @@ metadata:
     gethomepage.dev/group: Links
     gethomepage.dev/name: AdventureLog
     gethomepage.dev/icon: adventurelog.png
+    gethomepage.dev/pod-selector: app=adventurelog
 spec:
   parentRefs:
     - group: gateway.networking.k8s.io

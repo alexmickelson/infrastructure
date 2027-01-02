@@ -8,6 +8,7 @@ metadata:
     gethomepage.dev/group: Links
     gethomepage.dev/name: Music Downloader
     gethomepage.dev/icon: mdi-music-note-plus
+    gethomepage.dev/pod-selector: app=musicdownloader
 spec:
   parentRefs:
     - name: pangolin-gateway
