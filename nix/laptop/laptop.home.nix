@@ -209,7 +209,10 @@ in
   };
 
   home.file = {
-    ".tmux.conf".source = ./.tmux.conf;
+    ".tmux.conf".source = ./tmux/tmux.conf;
+    ".config/tmux/conf.d/10-copy-clipboard.conf".source = ./tmux/conf.d/10-copy-clipboard.conf;
+    ".config/tmux/conf.d/20-terminal.conf".source = ./tmux/conf.d/20-terminal.conf;
+    ".config/tmux/conf.d/30-status.conf".source = ./tmux/conf.d/30-status.conf;
     ".config/lazydocker/config.yml".text = ''
       gui:
         returnImmediately: true
