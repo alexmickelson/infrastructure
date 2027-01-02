@@ -1,0 +1,24 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - home-dep.yml
+  - vault-secret.yml
+configMapGenerator:
+  - name: homepage
+    files:
+      - services.yaml
+      - bookmarks.yaml
+      - settings.yaml
+      - widgets.yaml
+      - kubernetes.yaml
+      - docker.yaml
+      - custom.css
+      - custom.js
+patches:
+  - target:
+      kind: ConfigMap
+      name: homepage
+    patch: |-
+      - op: add
+        path: /metadata/namespace
+        value: homepage

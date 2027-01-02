@@ -1,0 +1,21 @@
+- Developer:
+  - Github:
+    - abbr: GH
+      href: https://github.com/
+- Infra:
+  - Forgejo:
+    - abbr: FG
+      href: https://git.alexmickelson.guru/
+  - "Uptime Gatus":
+    - abbr: UP
+      href: https://uptime.alexmickelson.guru
+  - Vault:
+    - abbr: VA
+      href: https://vault.beefalo-newton.ts.net/
+  - Argo:
+    - abbr: AG
+      href: https://argocd.alexmickelson.guru
+- Aquire:
+  - Aquire:
+    - abbr: AQ
+      href: http://aquire.beefalo-newton.ts.net
