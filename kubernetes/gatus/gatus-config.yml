@@ -136,13 +136,6 @@ data:
         conditions:
           - "[STATUS] >= 200"
           - "[STATUS] < 400"
-      - name: Cobblemon
-        group: Public services
-        url: https://cobblemon.alexmickelson.guru
-        interval: 60s
-        conditions:
-          - "[STATUS] >= 200"
-          - "[STATUS] < 400"
       - name: Dawarich
         group: Public services
         url: https://dawarich.alexmickelson.guru
