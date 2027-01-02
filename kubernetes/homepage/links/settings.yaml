@@ -5,3 +5,7 @@ background:
   saturate: 50
   brightness: 50
   opacity: 50
+layout:
+  Links:
+    style: row
+    columns: 4
