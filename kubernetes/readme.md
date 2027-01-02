@@ -26,7 +26,7 @@ helm upgrade \
 ```
 
 
-Currently cloudflare domains cannot be CNAME'd to tailscale domains:
+Currently Cloudflare domains cannot be CNAME'd to Tailscale domains:
 - <https://github.com/tailscale/tailscale/issues/7650>
 - related, different IP addresses: <https://tailscale.com/blog/choose-your-ip#natural-solutions>
 
