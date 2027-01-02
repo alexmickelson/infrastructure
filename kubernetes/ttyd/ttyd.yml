@@ -67,6 +67,11 @@ kind: HTTPRoute
 metadata:
   name: ttyd
   namespace: ttyd
+  annotations:
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/group: Links
+    gethomepage.dev/name: Shell
+    gethomepage.dev/icon: mdi-console
 spec:
   parentRefs:
     - name: pangolin-gateway

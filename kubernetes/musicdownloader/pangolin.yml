@@ -3,6 +3,11 @@ kind: HTTPRoute
 metadata:
   name: musicdownloader-pangolin-route
   namespace: musicdownloader
+  annotations:
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/group: Links
+    gethomepage.dev/name: Music Downloader
+    gethomepage.dev/icon: mdi-music-note-plus
 spec:
   parentRefs:
     - name: pangolin-gateway

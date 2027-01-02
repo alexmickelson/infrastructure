@@ -3,6 +3,11 @@ kind: HTTPRoute
 metadata:
   name: vmsingle
   namespace: monitoring
+  annotations:
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/group: Links
+    gethomepage.dev/name: VictoriaMetrics
+    gethomepage.dev/icon: mdi-chart-line
 spec:
   parentRefs:
     - group: gateway.networking.k8s.io

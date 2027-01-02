@@ -3,6 +3,11 @@ kind: HTTPRoute
 metadata:
   name: adventurelog
   namespace: adventurelog
+  annotations:
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/group: Links
+    gethomepage.dev/name: AdventureLog
+    gethomepage.dev/icon: adventurelog.png
 spec:
   parentRefs:
     - group: gateway.networking.k8s.io

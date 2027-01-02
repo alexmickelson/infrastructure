@@ -3,6 +3,11 @@ kind: HTTPRoute
 metadata:
   name: opentodo
   namespace: opentodo
+  annotations:
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/group: Links
+    gethomepage.dev/name: OpenTodo
+    gethomepage.dev/icon: opentodo.png
 spec:
   parentRefs:
     - group: gateway.networking.k8s.io

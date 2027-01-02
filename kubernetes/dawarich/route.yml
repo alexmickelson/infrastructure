@@ -3,6 +3,11 @@ kind: HTTPRoute
 metadata:
   name: dawarich
   namespace: dawarich
+  annotations:
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/group: Links
+    gethomepage.dev/name: Dawarich
+    gethomepage.dev/icon: dawarich.png
 spec:
   parentRefs:
     - group: gateway.networking.k8s.io

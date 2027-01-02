@@ -3,6 +3,11 @@ kind: HTTPRoute
 metadata:
   name: prometheus
   namespace: monitoring
+  annotations:
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/group: Links
+    gethomepage.dev/name: Prometheus
+    gethomepage.dev/icon: prometheus.png
 spec:
   parentRefs:
     - group: gateway.networking.k8s.io

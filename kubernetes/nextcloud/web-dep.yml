@@ -101,6 +101,11 @@ kind: HTTPRoute
 metadata:
   name: nextcloud-web-route
   namespace: nextcloud
+  annotations:
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/group: Links
+    gethomepage.dev/name: NextCloud
+    gethomepage.dev/icon: nextcloud.png
 spec:
   parentRefs:
     - name: envoy-gateway

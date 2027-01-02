@@ -49,6 +49,11 @@ kind: HTTPRoute
 metadata:
   name: forgejo-pangolin-route
   namespace: forgejo
+  annotations:
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/group: Links
+    gethomepage.dev/name: Forgejo
+    gethomepage.dev/icon: forgejo.png
 spec:
   parentRefs:
     - name: pangolin-gateway
